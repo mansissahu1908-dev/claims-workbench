@@ -81,6 +81,11 @@ timestamps show this. Review of the result by the candidate is the remaining wor
 - Added Resilience4j time limit and circuit breaker, a bounded call pool, database timeouts, a 503
   response, and a simulated hanging partner. The only external call is still simulated.
 
+### 11. Candidate direction: close the remaining review comments
+- Uploads on closed claims: the AI applied the rule messaging already had (no additions once
+  `CLOSED`). This is a business assumption for the candidate to confirm.
+- Added screen-level tests for messages, documents and the caseload.
+
 ## Candidate review and overrides
 _To be written by the candidate, in their own words: what you checked, what you disagreed with,
 what you changed and why, and what you think AI did to the quality of this work._

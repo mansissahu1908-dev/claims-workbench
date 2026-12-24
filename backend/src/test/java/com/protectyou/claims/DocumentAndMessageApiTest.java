@@ -52,6 +52,17 @@ class DocumentAndMessageApiTest extends ApiTestSupport {
     }
 
     @Test
+    void closedClaimRefusesNewDocuments() throws Exception {
+        long id = newClaim("CLOSED", "0");
+        var file = new MockMultipartFile("file", "a.pdf", "application/pdf", "%PDF-1.4 a".getBytes());
+
+        mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(file).header("X-Adjuster-Id", "1"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RULE_VIOLATION"));
+        assertThat(fetch("/api/v1/claims/" + id + "/documents")).isEmpty();
+    }
+
+    @Test
     void disguisedFileIsRejected() throws Exception {
         long id = newClaim("NEW", "0");
         var file = new MockMultipartFile("file", "photo.png", "image/png", "<html>".getBytes());

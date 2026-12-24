@@ -11,7 +11,7 @@ interface Upload { file: File; requestId: string }
 const sameFile = (a: File, b: File) =>
   a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
 
-export function Documents({ claimId }: { claimId: number }) {
+export function Documents({ claimId, closed }: { claimId: number; closed: boolean }) {
   const client = useQueryClient()
   const { adjusterId } = useAdjuster()
   const notify = useNotify()
@@ -42,15 +42,19 @@ export function Documents({ claimId }: { claimId: number }) {
 
   return (
     <section className="card">
-      <label>
-        Attach a PDF, PNG or JPEG (10 MB maximum)
-        <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={upload.isPending}
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) start(file)
-            e.target.value = ''
-          }} />
-      </label>
+      {closed ? (
+        <p className="muted">This claim is closed, so no more documents can be added.</p>
+      ) : (
+        <label>
+          Attach a PDF, PNG or JPEG (10 MB maximum)
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={upload.isPending}
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) start(file)
+              e.target.value = ''
+            }} />
+        </label>
+      )}
       {upload.isPending && <p role="status">Uploading...</p>}
       <ErrorNote error={upload.error}
         onRetry={upload.variables ? () => upload.mutate(upload.variables!) : undefined} />

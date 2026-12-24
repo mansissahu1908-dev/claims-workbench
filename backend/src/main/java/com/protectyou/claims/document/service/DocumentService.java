@@ -67,6 +67,10 @@ public class DocumentService {
             }
         }
 
+        if (activity.context(claimId).closed()) {
+            throw ApiException.rule("Documents cannot be added to a CLOSED claim.");
+        }
+
         String key = storage.save(content);
         deleteOnRollback(key);
         ClaimDocument saved = documents.save(new ClaimDocument(claimId, filename, contentType, content.length,

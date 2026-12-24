@@ -68,7 +68,7 @@ export function ClaimPage() {
           <PaymentForm claim={claim} />
         </div>
       )}
-      {tab === 'documents' && <Documents claimId={claim.id} />}
+      {tab === 'documents' && <Documents claimId={claim.id} closed={claim.status === 'CLOSED'} />}
       {tab === 'messages' && <Messages claim={claim} />}
       {tab === 'timeline' && <Timeline claimId={claim.id} />}
     </>

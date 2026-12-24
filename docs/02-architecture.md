@@ -14,6 +14,31 @@ H2 file database        ./data/documents
 
 One deployable. Packages are split by feature so messaging or documents can be extracted later.
 
+## Backend package structure
+Package by feature, with layers inside each feature. A feature has only the layers it needs.
+
+```
+com.protectyou.claims
+  adjuster/   controller  service  repository  domain  dto
+  claim/      controller  service  repository  domain  dto  mapper
+  document/   controller  service  repository  domain  dto  storage
+  messaging/  controller  service  repository  domain  dto  gateway
+  common/     config  exception
+```
+
+| Layer | Responsibility |
+|-------|----------------|
+| controller | HTTP mapping and input validation; calls services only |
+| service | Use cases and transaction boundaries |
+| repository | Persistence; private to its feature |
+| domain | Entities and business rules |
+| dto | Request and response shapes; no entities |
+
+`ArchitectureTest` fails the build if a controller reaches a repository, an entity reaches the web
+layer, or one feature uses another's repository. Other features reach claims through
+`ClaimActivity`. JPA relations may still point at another feature's entity (a claim has an
+assignee).
+
 ## Synchronous and asynchronous
 | Operation | Mode | Why |
 |-----------|------|-----|

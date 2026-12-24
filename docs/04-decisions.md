@@ -16,6 +16,13 @@ partial updates.
 **Alternative:** Separate claim, document and messaging services.
 **Why not:** One team, one database, and cross-service consistency problems with no payoff yet.
 
+## ADR-3a: Package by feature, layers inside
+**Alternative:** Package by layer (all controllers together), or flat feature packages (the first
+version).
+**Why:** A change usually stays inside one feature, and the layers make responsibilities visible.
+**Cost:** More folders, and some classes had to become public; ArchUnit rules replace the lost
+package privacy.
+
 ## ADR-4: H2 file database with Flyway
 **Alternative:** PostgreSQL.
 **Why:** A reviewer can run it with no database install. Schema is versioned SQL.

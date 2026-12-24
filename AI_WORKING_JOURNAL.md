@@ -52,6 +52,14 @@ The candidate then asked for the build to proceed; the entries below were made d
 The AI produced design, code and tests far faster than the brief's 2 to 3 hour estimate; the commit
 timestamps show this. Review of the result by the candidate is the remaining work.
 
+### 8. Candidate direction: restructure the backend
+- The candidate reviewed the AI's flat feature packages and asked for package by feature with
+  layers inside each feature, analysis first.
+- Analysis found: a controller calling a repository, no adjuster feature, entities crossing
+  features, nested request and response types, and nothing enforcing structure.
+- Result: layered packages, `AdjusterService`, `ClaimMapper`, one file per DTO, and ArchUnit rules.
+  No API or schema change. The existing 17 tests and 7 new rules pass.
+
 ## Candidate review and overrides
 _To be written by the candidate, in their own words: what you checked, what you disagreed with,
 what you changed and why, and what you think AI did to the quality of this work._

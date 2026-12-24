@@ -1,0 +1,48 @@
+# API contract (v1)
+
+Base path `/api/v1`. JSON unless noted. Writes require header `X-Adjuster-Id`.
+The contract is shaped around adjuster screens, not database tables.
+
+| Method and path | Purpose |
+|-----------------|---------|
+| `GET /adjusters` | Adjuster picker |
+| `GET /claims?assigneeId&status&market&type&q&sort&page&size` | Caseload |
+| `GET /claims/summary?assigneeId` | Counts and exposure per currency |
+| `GET /claims/{id}` | Full claim view |
+| `POST /claims/{id}/status` | `{toStatus, reason?, expectedVersion}` |
+| `PUT /claims/{id}/reserve` | `{amount, reason, expectedVersion}` |
+| `POST /claims/{id}/payments` | `{amount, reference, requestId, expectedVersion}` |
+| `GET /claims/{id}/events` | Timeline, newest first |
+| `GET /claims/{id}/documents` | List |
+| `POST /claims/{id}/documents` | multipart field `file` |
+| `GET /documents/{id}/content` | Download |
+| `GET /repairers?market` | Partner repairers |
+| `GET /claims/{id}/messages` | List with delivery status |
+| `POST /claims/{id}/messages` | `{repairerId, body, requestId}` → 202 |
+| `POST /messages/{id}/retry` | Retry a FAILED message → 202 |
+
+`sort` is one of `updatedAt`, `reportedAt`, `priority`, `outstanding`, with `,asc` or `,desc`.
+
+## Shapes
+**Claim list item:** `id, claimNumber, claimantName, type, market, status, priority, currency,
+outstanding, reportedAt, updatedAt, stale`
+
+**Claim detail:** list item fields plus `version, lossDate, description, reserve, paid, assignee,
+claimant {name,email,phone}, policy {policyNumber,type,startDate,endDate}, allowedTransitions[]`
+
+**Page:** `{items, page, size, totalItems, totalPages}`
+
+**Summary:** `{openCount, staleCount, exposure: [{currency, outstanding, claimCount}]}`
+
+## Errors
+`application/problem+json`: `{title, status, detail, code, errors?}`
+
+| Status | code | Meaning |
+|--------|------|---------|
+| 400 | `VALIDATION` | Bad input; `errors` maps field to message |
+| 400 | `UNKNOWN_ADJUSTER` | Missing or invalid `X-Adjuster-Id` |
+| 404 | `NOT_FOUND` | No such resource |
+| 409 | `STALE_CLAIM` | Changed since you loaded it |
+| 409 | `DUPLICATE_REQUEST` | `requestId` reused for something else |
+| 413 | `FILE_TOO_LARGE` | Over 10 MB |
+| 422 | `RULE_VIOLATION` | Business rule refused |

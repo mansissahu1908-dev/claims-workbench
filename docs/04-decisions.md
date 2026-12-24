@@ -41,3 +41,11 @@ checking migrations, and Testcontainers tests.
 ## ADR-7: Polling instead of WebSockets
 **Why:** 30 s freshness suits a caseload; pending messages poll every 3 s.
 **Cost:** Some wasted requests.
+
+## ADR-8: Resilience4j around the partner gateway; HikariCP for connections
+**Choice:** Time limit, bounded call pool and per-partner circuit breaker from Resilience4j.
+No retry module, because the outbox already retries and two layers would multiply calls.
+**Alternative:** Hand-written timeouts (no breaker), or annotations through the Spring starter.
+**Pooling:** HikariCP is Spring Boot's default and also pools H2; limits are set in
+`application.yml` and should be re-sized from load tests on PostgreSQL.
+**Cost:** Two libraries; circuit state is in memory and per instance.

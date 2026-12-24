@@ -54,8 +54,15 @@ assignee).
 | File saved but database insert fails | The file is deleted on rollback. A crash in between can leave an orphan file, never a record without a file. |
 | Client retries a payment or message | Unique `requestId`; the original result is returned. |
 | Repairer gateway fails | Retried up to 3 times with delay, then `FAILED` with manual retry. |
+| Repairer gateway hangs | Cut off after 3 s; counts as a failed attempt. |
+| Repairer keeps failing | Circuit opens for that partner for 30 s; its messages wait without using attempts. |
+| Database pool exhausted or unreachable | Request fails within 3 s with 503 `SERVICE_UNAVAILABLE`. |
 | Slow or lost response in the UI | Timeout, visible error with retry; writes are never auto-retried. |
 | Stale screen | Refetch on focus and every 30 s; 409 triggers a reload of the claim. |
+
+Connections are pooled by HikariCP (at most 10). Partner calls run outside database transactions,
+so a slow partner holds no connection. A timed-out call may still have reached the partner, which is
+one more reason the message id is sent.
 
 Delivery is **at least once**: a crash after the gateway accepts but before the status is saved
 resends the message. The message id is passed to the gateway so a real partner can de-duplicate.

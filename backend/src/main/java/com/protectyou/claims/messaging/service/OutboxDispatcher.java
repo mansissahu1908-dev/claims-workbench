@@ -2,6 +2,7 @@ package com.protectyou.claims.messaging.service;
 
 import com.protectyou.claims.claim.service.ClaimActivity;
 import com.protectyou.claims.messaging.domain.RepairerMessage;
+import com.protectyou.claims.messaging.gateway.PartnerUnavailableException;
 import com.protectyou.claims.messaging.gateway.RepairerGateway;
 import com.protectyou.claims.messaging.repository.RepairerMessageRepository;
 import java.time.Clock;
@@ -57,17 +58,14 @@ public class OutboxDispatcher {
 
     private void deliver(RepairerMessage message) {
         // The partner call stays outside the transaction so a slow partner holds no database locks.
-        boolean sent;
         try {
             gateway.send(message.getId(), message.getRepairer().getEmail(), message.getBody());
-            sent = true;
+            message.delivered(clock.instant());
+        } catch (PartnerUnavailableException e) {
+            log.info("Message {} deferred: {}", message.getId(), e.getMessage());
+            message.defer(clock.instant().plus(e.retryAfter()));
         } catch (RuntimeException e) {
             log.warn("Delivery of message {} failed: {}", message.getId(), e.getMessage());
-            sent = false;
-        }
-        if (sent) {
-            message.delivered(clock.instant());
-        } else {
             message.deliveryFailed(clock.instant(), maxAttempts, retryDelay);
         }
         transaction.executeWithoutResult(tx -> {

@@ -4,7 +4,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Logs instead of sending. Addresses at unreliable.example always fail, to show the retry path. */
+/**
+ * Logs instead of sending. For demonstration, addresses at unreliable.example always fail and
+ * addresses at slow.example never answer in time.
+ */
 @Component
 class SimulatedRepairerGateway implements RepairerGateway {
 
@@ -15,6 +18,18 @@ class SimulatedRepairerGateway implements RepairerGateway {
         if (to.endsWith("@unreliable.example")) {
             throw new IllegalStateException("Simulated partner outage");
         }
+        if (to.endsWith("@slow.example")) {
+            hang();
+        }
         log.info("Simulated delivery of message {}", messageId);
+    }
+
+    private static void hang() {
+        try {
+            Thread.sleep(60_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Simulated partner call interrupted", e);
+        }
     }
 }

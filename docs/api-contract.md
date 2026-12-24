@@ -47,4 +47,5 @@ claimant {name,email,phone}, policy {policyNumber,type,startDate,endDate}, allow
 | 409 | `CONFLICT` | Database constraint refused the change (for example a simultaneous duplicate) |
 | 413 | `FILE_TOO_LARGE` | Over 10 MB |
 | 422 | `RULE_VIOLATION` | Business rule refused |
+| 503 | `SERVICE_UNAVAILABLE` | Database busy or unreachable |
 | 500 | `INTERNAL` | Unexpected error; details are only in the server log |

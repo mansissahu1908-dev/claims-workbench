@@ -74,6 +74,13 @@ timestamps show this. Review of the result by the candidate is the remaining wor
 - A headless screenshot showed the app stuck on "Loading". Driving the browser over DevTools
   showed the app was fine and the capture method was at fault.
 
+### 10. Candidate direction: fault tolerance and connection pooling
+- The candidate asked for fault tolerance on external calls, connection pooling (noting the H2
+  database) and closure of the open review comment about the gateway timeout.
+- AI pointed out that HikariCP was already pooling H2 by default, so the work was explicit limits.
+- Added Resilience4j time limit and circuit breaker, a bounded call pool, database timeouts, a 503
+  response, and a simulated hanging partner. The only external call is still simulated.
+
 ## Candidate review and overrides
 _To be written by the candidate, in their own words: what you checked, what you disagreed with,
 what you changed and why, and what you think AI did to the quality of this work._

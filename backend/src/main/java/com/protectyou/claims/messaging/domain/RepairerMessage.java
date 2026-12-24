@@ -64,6 +64,11 @@ public class RepairerMessage {
         }
     }
 
+    /** Waits without using up an attempt: the partner was never called. */
+    public void defer(Instant until) {
+        nextAttemptAt = until;
+    }
+
     public void requeue(Instant now) {
         status = Status.PENDING;
         attempts = 0;

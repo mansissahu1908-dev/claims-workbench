@@ -7,10 +7,20 @@ server:
 spring:
   datasource:
     url: jdbc:h2:file:./data/claims
+    hikari:                        # pool used by Spring Boot; limits made explicit
+      pool-name: claims-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000     # fail fast instead of queueing requests for 30 s
+      validation-timeout: 2000
+      max-lifetime: 1800000
+      leak-detection-threshold: 10000
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      jakarta.persistence.query.timeout: 5000   # ms
   servlet:
     multipart:
       max-file-size: 10MB
@@ -23,3 +33,11 @@ app:
     delay-ms: 2000
     retry-delay-ms: 5000
     max-attempts: 3
+  gateway:
+    timeout: 3s
+    max-concurrent-calls: 4
+    circuit:
+      window: 10
+      minimum-calls: 5
+      failure-rate-percent: 50
+      open-for: 30s

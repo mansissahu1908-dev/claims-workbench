@@ -32,3 +32,45 @@ th, td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid #e3
 .error button, .warning button { margin-left: 0.6rem; }
 ul { list-style: none; padding: 0; margin: 0; }
 li { padding: 0.5rem 0; border-bottom: 1px solid #eef0f2; }
+
+/* Feedback */
+.toast-area { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; display: flex; justify-content: flex-end; pointer-events: none; z-index: 10; }
+.toast { display: flex; align-items: center; gap: 0.75rem; max-width: 28rem; padding: 0.75rem 1rem; border-radius: 8px; background: #14532d; color: #fff; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); pointer-events: auto; }
+.toast button { background: transparent; color: inherit; border: 0; font-size: 1.2rem; }
+.confirm { border: 1px solid #e0b100; background: #fff8e1; border-radius: 8px; padding: 0.75rem; margin: 0.5rem 0; }
+.confirm p { margin-top: 0; }
+.confirm .row { margin-bottom: 0; }
+button.primary { background: #17202a; color: #fff; }
+
+/* Layout that adapts */
+*, *::before, *::after { box-sizing: border-box; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.tiles .card { min-width: 0; margin-bottom: 0; }
+.tiles { margin-bottom: 1rem; }
+.tabs { display: flex; gap: 0.5rem; overflow-x: auto; margin-bottom: 1rem; padding-bottom: 0.25rem; }
+.tabs button { flex: 0 0 auto; }
+input, select, textarea { max-width: 100%; }
+li, .card p, h1 { overflow-wrap: anywhere; }
+
+@media (max-width: 48rem) {
+  header { flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 0.8rem; }
+  main { padding: 0.8rem; }
+  button, input, select { min-height: 2.75rem; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; align-items: end; }
+  .filters label { margin-bottom: 0; }
+  .filters label:first-child, .filters label:last-child { grid-column: 1 / -1; }
+  .filters input, .filters select { width: 100%; }
+
+  table.stacked { background: transparent; }
+  table.stacked thead { display: none; }
+  table.stacked, table.stacked tbody, table.stacked tr, table.stacked td { display: block; width: 100%; }
+  table.stacked tr { background: #fff; border: 1px solid #d8dde3; border-radius: 8px; margin-bottom: 0.75rem; padding: 0.25rem 0; }
+  table.stacked td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: 0.3rem 0.8rem; text-align: right; }
+  table.stacked td::before { content: attr(data-label); color: #5d6a76; text-align: left; }
+}
+
+@media (max-width: 30rem) {
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .card { padding: 0.75rem; }
+  .row button { flex: 1 1 auto; }
+}

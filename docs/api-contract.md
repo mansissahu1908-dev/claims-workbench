@@ -14,7 +14,7 @@ The contract is shaped around adjuster screens, not database tables.
 | `POST /claims/{id}/payments` | `{amount, reference, requestId, expectedVersion}` |
 | `GET /claims/{id}/events` | Timeline, newest first |
 | `GET /claims/{id}/documents` | List |
-| `POST /claims/{id}/documents` | multipart field `file` |
+| `POST /claims/{id}/documents` | multipart fields `file`, optional `requestId` |
 | `GET /documents/{id}/content` | Download |
 | `GET /repairers?market` | Partner repairers |
 | `GET /claims/{id}/messages` | List with delivery status |

@@ -39,8 +39,9 @@ public class DocumentController {
     @PostMapping("/claims/{claimId}/documents")
     @ResponseStatus(HttpStatus.CREATED)
     DocumentView upload(@PathVariable Long claimId, @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "requestId", required = false) String requestId,
             @RequestHeader("X-Adjuster-Id") Long actorId) {
-        return service.upload(claimId, file, actorId);
+        return service.upload(claimId, file, requestId, actorId);
     }
 
     @GetMapping("/documents/{id}/content")

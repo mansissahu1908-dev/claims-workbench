@@ -43,7 +43,16 @@ public class OutboxDispatcher {
     @Scheduled(fixedDelayString = "${app.outbox.delay-ms}", initialDelayString = "${app.outbox.delay-ms}")
     public void dispatch() {
         messages.findTop20ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAt(
-                RepairerMessage.Status.PENDING, clock.instant()).forEach(this::deliver);
+                RepairerMessage.Status.PENDING, clock.instant()).forEach(this::deliverSafely);
+    }
+
+    private void deliverSafely(RepairerMessage message) {
+        try {
+            deliver(message);
+        } catch (RuntimeException e) {
+            // Still PENDING in the database, so the next run picks it up again.
+            log.error("Could not record the delivery of message {}", message.getId(), e);
+        }
     }
 
     private void deliver(RepairerMessage message) {

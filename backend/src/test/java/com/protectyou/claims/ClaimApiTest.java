@@ -72,6 +72,28 @@ class ClaimApiTest extends ApiTestSupport {
     }
 
     @Test
+    void reusedRequestIdWithAnotherReferenceIsRefused() throws Exception {
+        long id = newClaim("APPROVED", "500");
+        String body = """
+                {"amount":100,"reference":"%s","requestId":"ref-%d","expectedVersion":0}""";
+
+        send(post("/api/v1/claims/{id}/payments", id), body.formatted("INV-1", id)).andExpect(status().isOk());
+        send(post("/api/v1/claims/{id}/payments", id), body.formatted("INV-2", id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_REQUEST"));
+    }
+
+    @Test
+    void frameworkErrorsAlsoCarryACode() throws Exception {
+        mvc.perform(get("/api/v1/claims/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION"));
+        mvc.perform(get("/api/v1/nope"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
     void invalidInputAndMissingAdjusterAreExplained() throws Exception {
         long id = newClaim("UNDER_REVIEW", "0");
 

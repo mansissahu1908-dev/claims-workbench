@@ -19,12 +19,13 @@ public class ClaimDocument {
     private String storageKey;
     private Long uploadedBy;
     private Instant uploadedAt;
+    private String requestId;
 
     protected ClaimDocument() {
     }
 
     public ClaimDocument(Long claimId, String filename, String contentType, long sizeBytes, String storageKey,
-            Long uploadedBy, Instant uploadedAt) {
+            Long uploadedBy, Instant uploadedAt, String requestId) {
         this.claimId = claimId;
         this.filename = filename;
         this.contentType = contentType;
@@ -32,6 +33,11 @@ public class ClaimDocument {
         this.storageKey = storageKey;
         this.uploadedBy = uploadedBy;
         this.uploadedAt = uploadedAt;
+        this.requestId = requestId;
+    }
+
+    public Long getClaimId() {
+        return claimId;
     }
 
     public Long getId() {

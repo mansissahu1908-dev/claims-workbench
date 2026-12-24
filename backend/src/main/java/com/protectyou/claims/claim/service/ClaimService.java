@@ -125,7 +125,8 @@ public class ClaimService {
         // A retry carries the old version, so look for the earlier success before checking it.
         Payment existing = payments.findByRequestId(request.requestId()).orElse(null);
         if (existing != null) {
-            if (!existing.getClaimId().equals(id) || existing.getAmount().compareTo(request.amount()) != 0) {
+            if (!existing.getClaimId().equals(id) || existing.getAmount().compareTo(request.amount()) != 0
+                    || !existing.getReference().equals(request.reference().strip())) {
                 throw ApiException.duplicateRequest();
             }
             return detail(id);

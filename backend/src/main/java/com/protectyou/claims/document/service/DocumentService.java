@@ -46,17 +46,31 @@ public class DocumentService {
     }
 
     @Transactional
-    public DocumentView upload(Long claimId, MultipartFile file, Long actorId) {
+    public DocumentView upload(Long claimId, MultipartFile file, String requestId, Long actorId) {
         adjusters.require(actorId);
         activity.requireExists(claimId);
         byte[] content = bytes(file);
         String contentType = sniff(content);
         String filename = safeName(file.getOriginalFilename());
 
+        if (requestId != null) {
+            if (requestId.length() > 64) {
+                throw ApiException.validation("requestId must be 64 characters or fewer.");
+            }
+            ClaimDocument existing = documents.findByRequestId(requestId).orElse(null);
+            if (existing != null) {
+                if (!existing.getClaimId().equals(claimId) || !existing.getFilename().equals(filename)
+                        || existing.getSizeBytes() != content.length) {
+                    throw ApiException.duplicateRequest();
+                }
+                return view(existing);
+            }
+        }
+
         String key = storage.save(content);
         deleteOnRollback(key);
         ClaimDocument saved = documents.save(new ClaimDocument(claimId, filename, contentType, content.length,
-                key, actorId, clock.instant()));
+                key, actorId, clock.instant(), requestId));
         activity.logActivity(claimId, "DOCUMENT_UPLOADED", filename, actorId);
         return view(saved);
     }

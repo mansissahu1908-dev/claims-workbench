@@ -73,6 +73,26 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleServletRequestBindingException(ex, headers, status, request);
     }
 
+    /** Errors raised by Spring itself (bad parameter, unknown URL) get a code as well. */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, status, request);
+        if (response != null && response.getBody() instanceof ProblemDetail problem
+                && (problem.getProperties() == null || !problem.getProperties().containsKey("code"))) {
+            problem.setProperty("code", codeFor(status));
+        }
+        return response;
+    }
+
+    private static String codeFor(HttpStatusCode status) {
+        if (status.value() == HttpStatus.BAD_REQUEST.value()) {
+            return "VALIDATION";
+        }
+        HttpStatus known = HttpStatus.resolve(status.value());
+        return known == null ? "UNKNOWN" : known.name();
+    }
+
     private static ProblemDetail problem(HttpStatus status, String code, String detail) {
         ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
         body.setProperty("code", code);

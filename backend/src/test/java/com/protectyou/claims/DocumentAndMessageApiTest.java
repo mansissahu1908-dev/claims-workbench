@@ -38,6 +38,20 @@ class DocumentAndMessageApiTest extends ApiTestSupport {
     }
 
     @Test
+    void retriedUploadStoresOneDocument() throws Exception {
+        long id = newClaim("NEW", "0");
+        var file = new MockMultipartFile("file", "a.pdf", "application/pdf", "%PDF-1.4 a".getBytes());
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(file)
+                            .param("requestId", "upload-" + id).header("X-Adjuster-Id", "1"))
+                    .andExpect(status().isCreated());
+        }
+
+        assertThat(fetch("/api/v1/claims/" + id + "/documents")).hasSize(1);
+    }
+
+    @Test
     void disguisedFileIsRejected() throws Exception {
         long id = newClaim("NEW", "0");
         var file = new MockMultipartFile("file", "photo.png", "image/png", "<html>".getBytes());

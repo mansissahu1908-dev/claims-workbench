@@ -34,6 +34,10 @@ public class Payment {
         return claimId;
     }
 
+    public String getReference() {
+        return reference;
+    }
+
     public BigDecimal getAmount() {
         return amount;
     }

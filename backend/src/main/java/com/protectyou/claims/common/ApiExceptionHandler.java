@@ -21,6 +21,13 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+    /** Last resort: log the cause, tell the client nothing about internals. */
+    @ExceptionHandler(Exception.class)
+    ProblemDetail handleUnexpected(Exception ex) {
+        logger.error("Unhandled error", ex);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL", "Something went wrong on the server.");
+    }
+
     @ExceptionHandler(ApiException.class)
     ProblemDetail handle(ApiException ex) {
         return problem(ex.status(), ex.code(), ex.getMessage());

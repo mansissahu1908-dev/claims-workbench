@@ -44,5 +44,7 @@ claimant {name,email,phone}, policy {policyNumber,type,startDate,endDate}, allow
 | 404 | `NOT_FOUND` | No such resource |
 | 409 | `STALE_CLAIM` | Changed since you loaded it |
 | 409 | `DUPLICATE_REQUEST` | `requestId` reused for something else |
+| 409 | `CONFLICT` | Database constraint refused the change (for example a simultaneous duplicate) |
 | 413 | `FILE_TOO_LARGE` | Over 10 MB |
 | 422 | `RULE_VIOLATION` | Business rule refused |
+| 500 | `INTERNAL` | Unexpected error; details are only in the server log |

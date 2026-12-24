@@ -1,0 +1,131 @@
+package com.protectyou.claims.document;
+
+import com.protectyou.claims.claim.Adjuster;
+import com.protectyou.claims.claim.ClaimActivity;
+import com.protectyou.claims.common.ApiException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+@Transactional(readOnly = true)
+public class DocumentService {
+
+    public record DocumentView(Long id, String filename, String contentType, long sizeBytes, Instant uploadedAt) {
+    }
+
+    public record Download(String filename, String contentType, Resource content) {
+    }
+
+    private final ClaimDocumentRepository documents;
+    private final DocumentStorage storage;
+    private final ClaimActivity activity;
+    private final Clock clock;
+
+    DocumentService(ClaimDocumentRepository documents, DocumentStorage storage, ClaimActivity activity, Clock clock) {
+        this.documents = documents;
+        this.storage = storage;
+        this.activity = activity;
+        this.clock = clock;
+    }
+
+    public List<DocumentView> list(Long claimId) {
+        activity.claim(claimId);
+        return documents.findByClaimIdOrderByUploadedAtDescIdDesc(claimId).stream()
+                .map(DocumentService::view)
+                .toList();
+    }
+
+    @Transactional
+    public DocumentView upload(Long claimId, MultipartFile file, Long actorId) {
+        Adjuster actor = activity.adjuster(actorId);
+        activity.claim(claimId);
+        byte[] content = bytes(file);
+        String contentType = sniff(content);
+        String filename = safeName(file.getOriginalFilename());
+
+        String key = storage.save(content);
+        deleteOnRollback(key);
+        ClaimDocument saved = documents.save(new ClaimDocument(claimId, filename, contentType, content.length,
+                key, actorId, clock.instant()));
+        activity.logActivity(claimId, "DOCUMENT_UPLOADED", filename, actor);
+        return view(saved);
+    }
+
+    public Download download(Long documentId) {
+        ClaimDocument doc = documents.findById(documentId)
+                .orElseThrow(() -> ApiException.notFound("Document", documentId));
+        Resource content = storage.load(doc.getStorageKey());
+        if (!content.exists()) {
+            throw ApiException.notFound("File for document", documentId);
+        }
+        return new Download(doc.getFilename(), doc.getContentType(), content);
+    }
+
+    private void deleteOnRollback(String key) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    storage.delete(key);
+                }
+            }
+        });
+    }
+
+    private static byte[] bytes(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Decides the type from the file's own bytes; the client's Content-Type is not trusted. */
+    private static String sniff(byte[] b) {
+        if (startsWith(b, '%', 'P', 'D', 'F')) {
+            return "application/pdf";
+        }
+        if (startsWith(b, 0x89, 'P', 'N', 'G')) {
+            return "image/png";
+        }
+        if (startsWith(b, 0xFF, 0xD8, 0xFF)) {
+            return "image/jpeg";
+        }
+        throw ApiException.validation("Only PDF, PNG and JPEG files are accepted.");
+    }
+
+    private static boolean startsWith(byte[] content, int... magic) {
+        if (content.length < magic.length) {
+            return false;
+        }
+        for (int i = 0; i < magic.length; i++) {
+            if ((content[i] & 0xFF) != magic[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String safeName(String original) {
+        String name = original == null ? "" : original.substring(Math.max(
+                original.lastIndexOf('/'), original.lastIndexOf('\\')) + 1);
+        name = name.replaceAll("\\p{Cntrl}", "").strip();
+        if (name.isEmpty()) {
+            return "document";
+        }
+        return name.length() > 200 ? name.substring(name.length() - 200) : name;
+    }
+
+    private static DocumentView view(ClaimDocument d) {
+        return new DocumentView(d.getId(), d.getFilename(), d.getContentType(), d.getSizeBytes(), d.getUploadedAt());
+    }
+}

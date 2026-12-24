@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { api, type ClaimDetail, type Message, type Repairer } from '../api'
+import { api, DUPLICATE_HELP, isDuplicate, type ClaimDetail, type Message, type Repairer } from '../api'
 import { useAdjuster } from '../adjuster'
 import { dateTime, label } from '../format'
+import { useNotify } from '../notify'
 import { ErrorNote, Loading } from './Feedback'
 
 export function Messages({ claim }: { claim: ClaimDetail }) {
   const client = useQueryClient()
   const { adjusterId } = useAdjuster()
+  const notify = useNotify()
   const [repairerId, setRepairerId] = useState('')
   const [body, setBody] = useState('')
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
@@ -29,11 +31,20 @@ export function Messages({ claim }: { claim: ClaimDetail }) {
     mutationFn: () => api<Message>(`/claims/${claim.id}/messages`, {
       method: 'POST', adjusterId, body: { repairerId: Number(repairerId), body, requestId },
     }),
-    onSuccess: () => { setBody(''); setRequestId(crypto.randomUUID()); refresh() },
+    onSuccess: (message) => {
+      notify(`Message to ${message.repairerName} queued`)
+      setBody(''); setRequestId(crypto.randomUUID()); refresh()
+    },
+    onError: (error) => {
+      if (isDuplicate(error)) { setRequestId(crypto.randomUUID()); refresh() }
+    },
   })
   const retry = useMutation({
     mutationFn: (id: number) => api<Message>(`/messages/${id}/retry`, { method: 'POST', adjusterId }),
-    onSuccess: refresh,
+    onSuccess: (message) => {
+      notify(`Message to ${message.repairerName} queued again`)
+      refresh()
+    },
   })
 
   const submit = (e: FormEvent) => { e.preventDefault(); send.mutate() }
@@ -54,7 +65,7 @@ export function Messages({ claim }: { claim: ClaimDetail }) {
             <textarea required maxLength={2000} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
           </label>
           <button disabled={send.isPending}>Send</button>
-          <ErrorNote error={send.error ?? repairers.error} />
+          <ErrorNote error={isDuplicate(send.error) ? new Error(DUPLICATE_HELP) : send.error ?? repairers.error} />
         </form>
       )}
       <section className="card">

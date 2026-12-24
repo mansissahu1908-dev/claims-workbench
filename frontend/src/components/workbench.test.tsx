@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClaimDetail } from '../api'
-import { ReserveForm } from './Financials'
+import { NotifyProvider } from '../notify'
+import { PaymentForm, ReserveForm } from './Financials'
 import { StatusActions } from './StatusActions'
 
 const claim: ClaimDetail = {
@@ -16,7 +17,9 @@ const claim: ClaimDetail = {
 
 function setup(ui: ReactElement) {
   const client = new QueryClient()
-  const wrap = (node: ReactElement) => <QueryClientProvider client={client}>{node}</QueryClientProvider>
+  const wrap = (node: ReactElement) => (
+    <QueryClientProvider client={client}><NotifyProvider>{node}</NotifyProvider></QueryClientProvider>
+  )
   const view = render(wrap(ui))
   return { rerender: (node: ReactElement) => view.rerender(wrap(node)) }
 }
@@ -55,5 +58,55 @@ describe('ReserveForm', () => {
 
     expect(screen.getByRole('alert').textContent).toContain('changed while you were typing')
     expect((screen.getByText('Save reserve') as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('feedback after writes', () => {
+  const approved: ClaimDetail = { ...claim, status: 'APPROVED', allowedTransitions: ['CLOSED'] }
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+  function fillAndSubmit() {
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '40' } })
+    fireEvent.change(screen.getByLabelText('Reference'), { target: { value: 'INV-9' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment' }))
+  }
+
+  it('asks before paying, then says the payment was recorded', async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(approved))
+    vi.stubGlobal('fetch', fetch)
+    setup(<PaymentForm claim={approved} />)
+
+    fillAndSubmit()
+    expect(fetch).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Confirm'))
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('recorded'))
+  })
+
+  it('uses a new requestId after the server reports a duplicate', async () => {
+    const fetch = vi.fn().mockImplementation(async () => reply({ code: 'DUPLICATE_REQUEST' }, 409))
+    vi.stubGlobal('fetch', fetch)
+    setup(<PaymentForm claim={approved} />)
+
+    fillAndSubmit()
+    fireEvent.click(screen.getByText('Confirm'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('already reached the server'))
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment' }))
+    fireEvent.click(screen.getByText('Confirm'))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+
+    const ids = fetch.mock.calls.map((call) => JSON.parse(call[1].body).requestId)
+    expect(ids[0]).not.toBe(ids[1])
+  })
+
+  it('closes a claim only after confirmation', () => {
+    const fetch = vi.fn().mockResolvedValue(reply(approved))
+    vi.stubGlobal('fetch', fetch)
+    setup(<StatusActions claim={approved} />)
+
+    fireEvent.click(screen.getByText('Closed'))
+    fireEvent.click(screen.getByText('Cancel'))
+
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

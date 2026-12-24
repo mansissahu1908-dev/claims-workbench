@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import type { ClaimDetail } from '../api'
+import { useQueryClient } from '@tanstack/react-query'
+import { DUPLICATE_HELP, isDuplicate, type ClaimDetail } from '../api'
 import { money } from '../format'
 import { useClaimAction } from '../useClaimAction'
+import { Confirm } from './Confirm'
 import { ErrorNote } from './Feedback'
 
 /**
@@ -33,7 +35,9 @@ export function ReserveForm({ claim }: { claim: ClaimDetail }) {
   const [reason, setReason] = useState('')
   const edit = useEditBase(claim.version)
   const reserve = useClaimAction<{ amount: number; reason: string; expectedVersion: number }>(
-    claim.id, 'reserve', 'PUT', () => { setAmount(''); setReason(''); edit.reset() })
+    claim.id, 'reserve', 'PUT',
+    (saved) => `Reserve on ${saved.claimNumber} set to ${money(saved.reserve, saved.currency)}`,
+    () => { setAmount(''); setReason(''); edit.reset() })
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -64,8 +68,12 @@ export function PaymentForm({ claim }: { claim: ClaimDetail }) {
   // Stays the same across retries so the server applies the payment once.
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const edit = useEditBase(claim.version)
+  const [confirming, setConfirming] = useState(false)
+  const client = useQueryClient()
   const pay = useClaimAction<{ amount: number; reference: string; requestId: string; expectedVersion: number }>(
-    claim.id, 'payments', 'POST', () => {
+    claim.id, 'payments', 'POST',
+    (saved, sent) => `Payment of ${money(sent.amount, saved.currency)} recorded on ${saved.claimNumber}`,
+    () => {
       setAmount(''); setReference(''); setRequestId(crypto.randomUUID()); edit.reset()
     })
 
@@ -74,10 +82,22 @@ export function PaymentForm({ claim }: { claim: ClaimDetail }) {
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    pay.mutate({ amount: Number(amount), reference, requestId, expectedVersion: edit.version })
+    setConfirming(true)
+  }
+  const send = () => {
+    setConfirming(false)
+    pay.mutate({ amount: Number(amount), reference, requestId, expectedVersion: edit.version }, {
+      onError: (error) => {
+        if (!isDuplicate(error)) return
+        // A new id lets a deliberate second payment through; the reload forces a review first.
+        setRequestId(crypto.randomUUID())
+        client.invalidateQueries({ queryKey: ['claim', claim.id] })
+        client.invalidateQueries({ queryKey: ['events', claim.id] })
+      },
+    })
   }
   return (
-    <form className="card" onSubmit={submit} onChange={edit.start}>
+    <form className="card" onSubmit={submit} onChange={() => { setConfirming(false); edit.start() }}>
       <h2>Record payment</h2>
       <label>
         Amount (up to {money(claim.outstanding, claim.currency)})
@@ -89,8 +109,15 @@ export function PaymentForm({ claim }: { claim: ClaimDetail }) {
         <input required maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} />
       </label>
       {edit.changedUnderneath && <ChangedWarning onReview={edit.reset} />}
-      <button disabled={pay.isPending || edit.changedUnderneath}>Record payment</button>
-      <ErrorNote error={pay.error} />
+      {confirming ? (
+        <Confirm question={`Pay ${money(Number(amount), claim.currency)} (${reference})? This cannot be undone here.`}
+          disabled={edit.changedUnderneath} onConfirm={send} onCancel={() => setConfirming(false)} />
+      ) : (
+        <button disabled={pay.isPending || edit.changedUnderneath}>
+          {pay.isPending ? 'Recording...' : 'Record payment'}
+        </button>
+      )}
+      <ErrorNote error={isDuplicate(pay.error) ? new Error(DUPLICATE_HELP) : pay.error} />
     </form>
   )
 }

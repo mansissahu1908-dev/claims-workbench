@@ -30,6 +30,12 @@ export interface Message {
   attempts: number; createdAt: string; sentAt?: string
 }
 
+/** The server has already seen this requestId with different content. */
+export const isDuplicate = (error: unknown) => error instanceof ApiError && error.code === 'DUPLICATE_REQUEST'
+
+export const DUPLICATE_HELP =
+  'An earlier attempt from this form already reached the server. Check the timeline before sending again.'
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -42,6 +48,7 @@ export class ApiError extends Error {
 }
 
 const TIMEOUT_MS = 10_000
+const UPLOAD_TIMEOUT_MS = 120_000
 
 export async function api<T>(
   path: string,
@@ -59,7 +66,7 @@ export async function api<T>(
       method,
       headers,
       body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(isForm ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
     })
   } catch {
     throw new ApiError(

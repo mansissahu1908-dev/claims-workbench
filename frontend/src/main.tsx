@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { AdjusterProvider, useAdjuster } from './adjuster'
 import { api, ApiError, type Adjuster } from './api'
+import { NotifyProvider } from './notify'
 import { CaseloadPage } from './pages/CaseloadPage'
 import { ClaimPage } from './pages/ClaimPage'
 import './styles.css'
@@ -36,6 +37,7 @@ function Header() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <NotifyProvider>
       <AdjusterProvider>
         <BrowserRouter>
           <Header />
@@ -48,6 +50,7 @@ createRoot(document.getElementById('root')!).render(
           </main>
         </BrowserRouter>
       </AdjusterProvider>
+      </NotifyProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

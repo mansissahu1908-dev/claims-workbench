@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Caseload, type ClaimSummary, type Page } from '../api'
 import { useAdjuster } from '../adjuster'
@@ -21,6 +22,16 @@ export function CaseloadPage() {
     if (key !== 'page') next.delete('page')
     setParams(next, { replace: true })
   }
+
+  // Type freely; the URL (and so the request) follows after a short pause.
+  const urlSearch = params.get('q') ?? ''
+  const [search, setSearch] = useState(urlSearch)
+  useEffect(() => setSearch(urlSearch), [urlSearch])
+  useEffect(() => {
+    if (search === urlSearch) return
+    const timer = setTimeout(() => update('q', search), 300)
+    return () => clearTimeout(timer)
+  }, [search, params])
 
   const query = new URLSearchParams(params)
   query.delete('scope')
@@ -68,8 +79,8 @@ export function CaseloadPage() {
       <div className="filters">
         <label>
           Search
-          <input type="search" placeholder="Claim number or claimant" value={params.get('q') ?? ''}
-            onChange={(e) => update('q', e.target.value)} />
+          <input type="search" placeholder="Claim number or claimant" value={search}
+            onChange={(e) => setSearch(e.target.value)} />
         </label>
         <label>
           Assigned to
@@ -98,7 +109,7 @@ export function CaseloadPage() {
       {claims.data && (
         <>
           <div className="scroll">
-            <table>
+            <table className="stacked">
               <thead>
                 <tr>
                   <th>Claim</th><th>Claimant</th><th>Type</th><th>Market</th><th>Status</th>
@@ -108,15 +119,15 @@ export function CaseloadPage() {
               <tbody>
                 {claims.data.items.map((c) => (
                   <tr key={c.id}>
-                    <td><Link to={`/claims/${c.id}`}>{c.claimNumber}</Link></td>
-                    <td>{c.claimantName}</td>
-                    <td>{label(c.type)}</td>
-                    <td>{c.market}</td>
-                    <td><span className="badge">{label(c.status)}</span></td>
-                    <td className={c.priority === 'HIGH' ? 'high' : ''}>{label(c.priority)}</td>
-                    <td className="num">{money(c.outstanding, c.currency)}</td>
-                    <td>
-                      {dateTime(c.updatedAt)} {c.stale && <span className="badge failed">Stale</span>}
+                    <td data-label="Claim"><Link to={`/claims/${c.id}`}>{c.claimNumber}</Link></td>
+                    <td data-label="Claimant">{c.claimantName}</td>
+                    <td data-label="Type">{label(c.type)}</td>
+                    <td data-label="Market">{c.market}</td>
+                    <td data-label="Status"><span className="badge">{label(c.status)}</span></td>
+                    <td data-label="Priority" className={c.priority === 'HIGH' ? 'high' : ''}>{label(c.priority)}</td>
+                    <td data-label="Outstanding" className="num">{money(c.outstanding, c.currency)}</td>
+                    <td data-label="Last activity">
+                      <span>{dateTime(c.updatedAt)} {c.stale && <span className="badge failed">Stale</span>}</span>
                     </td>
                   </tr>
                 ))}

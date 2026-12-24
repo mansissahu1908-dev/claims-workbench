@@ -40,7 +40,7 @@ export function ClaimPage() {
         <div className="card"><span className="muted">Outstanding</span><strong>{money(claim.outstanding, claim.currency)}</strong></div>
       </div>
 
-      <nav className="row">
+      <nav className="tabs">
         {TABS.map((t) => (
           <button key={t} aria-current={tab === t ? 'page' : undefined}
             onClick={() => setParams({ tab: t }, { replace: true })}>

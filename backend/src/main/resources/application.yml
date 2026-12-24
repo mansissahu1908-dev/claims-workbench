@@ -1,0 +1,25 @@
+server:
+  port: 8080
+  address: 127.0.0.1   # no authentication, so do not listen on the network
+  tomcat:
+    max-swallow-size: -1   # lets an oversized upload receive a 413 instead of a reset
+
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/claims
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+app:
+  documents-dir: ./data/documents
+  stale-after-days: 7
+  outbox:
+    delay-ms: 2000
+    retry-delay-ms: 5000
+    max-attempts: 3

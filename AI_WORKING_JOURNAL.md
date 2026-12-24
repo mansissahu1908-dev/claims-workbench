@@ -60,6 +60,20 @@ timestamps show this. Review of the result by the candidate is the remaining wor
 - Result: layered packages, `AdjusterService`, `ClaimMapper`, one file per DTO, and ArchUnit rules.
   No API or schema change. The existing 17 tests and 7 new rules pass.
 
+### 9. Candidate-requested code review and fixes
+- The candidate reported that writes gave no success feedback, and asked for a senior-level review
+  with findings listed before any change. The AI reviewed code it had written itself and found
+  further defects, including: a `requestId` that stayed stuck after a lost response, a payment
+  retry check that ignored the reference, framework errors without a `code` (confirmed against the
+  running app), and uploads that could be duplicated after a timeout.
+- The candidate approved fixing items 1-7 and asked for a more responsive frontend.
+- Fixed: success messages, duplicate-request recovery, reference check, error codes, idempotent
+  upload with a longer timeout, confirmation before payment, rejection and closing, per-message
+  error handling in the dispatcher. Added: search debounce and a phone layout.
+- Items 8-10 (gateway timeout, uploads on closed claims, wider frontend tests) remain open.
+- A headless screenshot showed the app stuck on "Loading". Driving the browser over DevTools
+  showed the app was fine and the capture method was at fault.
+
 ## Candidate review and overrides
 _To be written by the candidate, in their own words: what you checked, what you disagreed with,
 what you changed and why, and what you think AI did to the quality of this work._

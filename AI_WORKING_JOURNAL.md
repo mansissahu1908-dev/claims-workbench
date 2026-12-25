@@ -86,6 +86,13 @@ timestamps show this. Review of the result by the candidate is the remaining wor
   `CLOSED`). This is a business assumption for the candidate to confirm.
 - Added screen-level tests for messages, documents and the caseload.
 
+### 12. Candidate direction: login and authentication
+- The candidate asked for Spring Security although the brief does not require it, overriding the
+  earlier AI proposal to leave it as a documented gap.
+- Added session login, CSRF protection, BCrypt, a sign-in page and expiry handling. The trusted
+  `X-Adjuster-Id` header was removed; the actor now comes from the session.
+- Authorisation is deliberately not included.
+
 ## Candidate review and overrides
 _To be written by the candidate, in their own words: what you checked, what you disagreed with,
 what you changed and why, and what you think AI did to the quality of this work._

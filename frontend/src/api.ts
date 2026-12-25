@@ -50,14 +50,23 @@ export class ApiError extends Error {
 const TIMEOUT_MS = 10_000
 const UPLOAD_TIMEOUT_MS = 120_000
 
+/** Fired when the server no longer recognises the session. */
+export const SESSION_EXPIRED = 'session-expired'
+
+/** Spring Security expects the token from its cookie to be echoed in a header on writes. */
+const csrfToken = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1]
+
 export async function api<T>(
   path: string,
-  options: { method?: string; body?: unknown; adjusterId?: number } = {},
+  options: { method?: string; body?: unknown } = {},
 ): Promise<T> {
-  const { method = 'GET', body, adjusterId } = options
+  const { method = 'GET', body } = options
   const headers: Record<string, string> = {}
-  if (adjusterId) headers['X-Adjuster-Id'] = String(adjusterId)
-  const isForm = body instanceof FormData
+  const token = csrfToken()
+  if (method !== 'GET' && token) headers['X-XSRF-TOKEN'] = decodeURIComponent(token)
+  const isUpload = body instanceof FormData
+  // The browser sets the content type itself for form data.
+  const isForm = isUpload || body instanceof URLSearchParams
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   let response: Response
@@ -66,7 +75,7 @@ export async function api<T>(
       method,
       headers,
       body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(isForm ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
+      signal: AbortSignal.timeout(isUpload ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
     })
   } catch {
     throw new ApiError(
@@ -77,6 +86,7 @@ export async function api<T>(
       'NETWORK',
     )
   }
+  if (response.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(SESSION_EXPIRED))
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}))
     throw new ApiError(
@@ -86,5 +96,5 @@ export async function api<T>(
       problem.errors,
     )
   }
-  return response.json() as Promise<T>
+  return (response.status === 204 ? undefined : response.json()) as Promise<T>
 }

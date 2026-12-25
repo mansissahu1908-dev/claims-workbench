@@ -49,3 +49,10 @@ No retry module, because the outbox already retries and two layers would multipl
 **Pooling:** HikariCP is Spring Boot's default and also pools H2; limits are set in
 `application.yml` and should be re-sized from load tests on PostgreSQL.
 **Cost:** Two libraries; circuit state is in memory and per instance.
+## ADR-9: Spring Security with a server-side session
+**Choice:** Form login, HttpOnly SameSite=Strict session cookie, CSRF token, BCrypt passwords.
+**Alternative:** JWT in the browser; or an external identity provider (OIDC).
+**Why:** The UI and API share an origin. A session can be ended on the server and no token is
+readable from JavaScript. OIDC is the right production answer but cannot be run by a reviewer
+without extra infrastructure.
+**Cost:** Session state lives in one instance. No roles, lockout or rate limiting.

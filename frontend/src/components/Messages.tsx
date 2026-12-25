@@ -1,14 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, DUPLICATE_HELP, isDuplicate, type ClaimDetail, type Message, type Repairer } from '../api'
-import { useAdjuster } from '../adjuster'
 import { dateTime, label } from '../format'
 import { useNotify } from '../notify'
 import { ErrorNote, Loading } from './Feedback'
 
 export function Messages({ claim }: { claim: ClaimDetail }) {
   const client = useQueryClient()
-  const { adjusterId } = useAdjuster()
   const notify = useNotify()
   const [repairerId, setRepairerId] = useState('')
   const [body, setBody] = useState('')
@@ -29,7 +27,7 @@ export function Messages({ claim }: { claim: ClaimDetail }) {
   }
   const send = useMutation({
     mutationFn: () => api<Message>(`/claims/${claim.id}/messages`, {
-      method: 'POST', adjusterId, body: { repairerId: Number(repairerId), body, requestId },
+      method: 'POST', body: { repairerId: Number(repairerId), body, requestId },
     }),
     onSuccess: (message) => {
       notify(`Message to ${message.repairerName} queued`)
@@ -40,7 +38,7 @@ export function Messages({ claim }: { claim: ClaimDetail }) {
     },
   })
   const retry = useMutation({
-    mutationFn: (id: number) => api<Message>(`/messages/${id}/retry`, { method: 'POST', adjusterId }),
+    mutationFn: (id: number) => api<Message>(`/messages/${id}/retry`, { method: 'POST' }),
     onSuccess: (message) => {
       notify(`Message to ${message.repairerName} queued again`)
       refresh()

@@ -1,5 +1,7 @@
 package com.protectyou.claims.messaging.controller;
 
+import com.protectyou.claims.common.security.AdjusterPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.protectyou.claims.messaging.dto.MessageView;
 import com.protectyou.claims.messaging.dto.NewMessage;
 import com.protectyou.claims.messaging.dto.RepairerView;
@@ -11,7 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -40,13 +41,13 @@ public class MessageController {
     @PostMapping("/claims/{claimId}/messages")
     @ResponseStatus(HttpStatus.ACCEPTED)
     MessageView send(@PathVariable Long claimId, @Valid @RequestBody NewMessage body,
-            @RequestHeader("X-Adjuster-Id") Long actorId) {
-        return service.queue(claimId, body.repairerId(), body.body(), body.requestId(), actorId);
+            @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.queue(claimId, body.repairerId(), body.body(), body.requestId(), user.adjusterId());
     }
 
     @PostMapping("/messages/{id}/retry")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    MessageView retry(@PathVariable Long id, @RequestHeader("X-Adjuster-Id") Long actorId) {
-        return service.retry(id, actorId);
+    MessageView retry(@PathVariable Long id, @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.retry(id, user.adjusterId());
     }
 }

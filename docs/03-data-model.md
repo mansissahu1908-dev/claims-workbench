@@ -10,7 +10,7 @@ adjuster 1─* claim *─1 policy *─1 claimant
 
 | Table | Key columns | Notes |
 |-------|-------------|-------|
-| adjuster | id, name | |
+| adjuster | id, name, username (unique), password_hash | BCrypt; also the login account |
 | claimant | id, name, email, phone | |
 | policy | id, policy_number, type (MOTOR/PROPERTY), market, holder → claimant, start_date, end_date | |
 | claim | id, claim_number, policy_id, assignee_id, status, priority, loss_date, reported_at, description, currency, reserve_amount, paid_amount, updated_at, version | `version` drives optimistic locking |

@@ -1,5 +1,7 @@
 package com.protectyou.claims.claim.controller;
 
+import com.protectyou.claims.common.security.AdjusterPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.protectyou.claims.claim.domain.ClaimStatus;
 import com.protectyou.claims.claim.domain.PolicyType;
 import com.protectyou.claims.claim.dto.CaseloadSummary;
@@ -19,7 +21,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -64,19 +65,19 @@ public class ClaimController {
 
     @PostMapping("/claims/{id}/status")
     ClaimDetail status(@PathVariable Long id, @Valid @RequestBody StatusChange body,
-            @RequestHeader("X-Adjuster-Id") Long actorId) {
-        return service.changeStatus(id, body, actorId);
+            @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.changeStatus(id, body, user.adjusterId());
     }
 
     @PutMapping("/claims/{id}/reserve")
     ClaimDetail reserve(@PathVariable Long id, @Valid @RequestBody ReserveChange body,
-            @RequestHeader("X-Adjuster-Id") Long actorId) {
-        return service.changeReserve(id, body, actorId);
+            @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.changeReserve(id, body, user.adjusterId());
     }
 
     @PostMapping("/claims/{id}/payments")
     ClaimDetail pay(@PathVariable Long id, @Valid @RequestBody PaymentRequest body,
-            @RequestHeader("X-Adjuster-Id") Long actorId) {
-        return service.pay(id, body, actorId);
+            @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.pay(id, body, user.adjusterId());
     }
 }

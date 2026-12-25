@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { api, type Doc } from '../api'
-import { useAdjuster } from '../adjuster'
 import { dateTime } from '../format'
 import { useNotify } from '../notify'
 import { ErrorNote, Loading } from './Feedback'
@@ -13,7 +12,6 @@ const sameFile = (a: File, b: File) =>
 
 export function Documents({ claimId, closed }: { claimId: number; closed: boolean }) {
   const client = useQueryClient()
-  const { adjusterId } = useAdjuster()
   const notify = useNotify()
   // Kept until success, so retrying the same file cannot store it twice.
   const unfinished = useRef<Upload | null>(null)
@@ -23,7 +21,7 @@ export function Documents({ claimId, closed }: { claimId: number; closed: boolea
       const body = new FormData()
       body.append('file', file)
       body.append('requestId', requestId)
-      return api<Doc>(`/claims/${claimId}/documents`, { method: 'POST', body, adjusterId })
+      return api<Doc>(`/claims/${claimId}/documents`, { method: 'POST', body })
     },
     onSuccess: (doc) => {
       unfinished.current = null

@@ -27,7 +27,7 @@ class DocumentAndMessageApiTest extends ApiTestSupport {
         var file = new MockMultipartFile("file", "../../report.pdf", "application/pdf", pdf);
 
         String body = mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(file)
-                        .header("X-Adjuster-Id", "1"))
+                        )
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.filename").value("report.pdf"))
                 .andReturn().getResponse().getContentAsString();
@@ -44,7 +44,7 @@ class DocumentAndMessageApiTest extends ApiTestSupport {
 
         for (int attempt = 0; attempt < 2; attempt++) {
             mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(file)
-                            .param("requestId", "upload-" + id).header("X-Adjuster-Id", "1"))
+                            .param("requestId", "upload-" + id))
                     .andExpect(status().isCreated());
         }
 
@@ -56,7 +56,7 @@ class DocumentAndMessageApiTest extends ApiTestSupport {
         long id = newClaim("CLOSED", "0");
         var file = new MockMultipartFile("file", "a.pdf", "application/pdf", "%PDF-1.4 a".getBytes());
 
-        mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(file).header("X-Adjuster-Id", "1"))
+        mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(file))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("RULE_VIOLATION"));
         assertThat(fetch("/api/v1/claims/" + id + "/documents")).isEmpty();
@@ -67,7 +67,7 @@ class DocumentAndMessageApiTest extends ApiTestSupport {
         long id = newClaim("NEW", "0");
         var file = new MockMultipartFile("file", "photo.png", "image/png", "<html>".getBytes());
 
-        mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(file).header("X-Adjuster-Id", "1"))
+        mvc.perform(multipart("/api/v1/claims/{id}/documents", id).file(file))
                 .andExpect(status().isBadRequest());
     }
 
@@ -96,13 +96,13 @@ class DocumentAndMessageApiTest extends ApiTestSupport {
         assertThat(message.get("status").asText()).isEqualTo("FAILED");
         assertThat(message.get("attempts").asInt()).isEqualTo(3);
 
-        mvc.perform(post("/api/v1/messages/{m}/retry", message.get("id").asLong()).header("X-Adjuster-Id", "1"))
+        mvc.perform(post("/api/v1/messages/{m}/retry", message.get("id").asLong()))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("PENDING"));
     }
 
     private void queue(long claimId, int repairerId, String requestId) throws Exception {
-        mvc.perform(post("/api/v1/claims/{id}/messages", claimId).header("X-Adjuster-Id", "1")
+        mvc.perform(post("/api/v1/claims/{id}/messages", claimId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"repairerId":%d,"body":"Please quote","requestId":"%s"}"""

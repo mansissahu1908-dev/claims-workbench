@@ -3,6 +3,7 @@
 ```
 React SPA (Vite, :5173)
    │  REST/JSON, /api/v1  (dev proxy)
+Spring Security (session cookie, CSRF) in front of
 Spring Boot modular monolith (:8080)
    ├─ claim      caseload, lifecycle, reserve, payments, timeline
    ├─ document   upload and download

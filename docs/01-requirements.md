@@ -11,7 +11,7 @@ spreadsheets and email. The Claims Workbench gives them one place to work a case
 | A2 | The six markets are SG, HK, AU, MY, TH, ID. | The brief does not name them; illustrative only. |
 | A3 | Each claim has one currency. Totals are never converted or added across currencies. | No FX source; a blended total would mislead. |
 | A4 | Claims already exist (first notification of loss happens elsewhere). Data is seeded. | The workbench is for handling, not intake. |
-| A5 | There is no authentication. The UI picks the acting adjuster and sends `X-Adjuster-Id`. | Demo only. This is **not** a security control. |
+| A5 | Adjusters sign in. There are no roles: any adjuster can act on any claim. | Authentication was added beyond the brief; authorisation is still out of scope. |
 
 ## Adjuster workflow
 1. **Triage:** what is on my desk, what is urgent, what is my open exposure?
@@ -49,7 +49,7 @@ spreadsheets and email. The Claims Workbench gives them one place to work a case
 - A claim is *stale* if it is open (not `CLOSED` or `REJECTED`) and unchanged for 7 days.
 
 ## Out of scope
-Intake, authentication and authorisation, authority limits, fraud scoring, FX, inbound repairer
+Intake, authorisation and roles, authority limits, fraud scoring, FX, inbound repairer
 replies, real email or API delivery, virus scanning, deployment.
 
 ## Priority

@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Caseload, type ClaimSummary, type Page } from '../api'
-import { useAdjuster } from '../adjuster'
+import { useAuth } from '../auth'
 import { ErrorNote, Loading } from '../components/Feedback'
 import { dateTime, label, money } from '../format'
 
@@ -10,7 +10,7 @@ const STATUSES = ['NEW', 'UNDER_REVIEW', 'AWAITING_INFO', 'APPROVED', 'REJECTED'
 const MARKETS = ['SG', 'HK', 'AU', 'MY', 'TH', 'ID']
 
 export function CaseloadPage() {
-  const { adjusterId } = useAdjuster()
+  const adjusterId = useAuth().user.id
   const [params, setParams] = useSearchParams()
   const everyone = params.get('scope') === 'all'
   const page = Number(params.get('page') ?? 0)

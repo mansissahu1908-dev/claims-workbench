@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
-import { AdjusterProvider, useAdjuster } from './adjuster'
-import { api, ApiError, type Adjuster } from './api'
+import { ApiError } from './api'
+import { AuthGate, useAuth } from './auth'
+import { ErrorNote } from './components/Feedback'
 import { NotifyProvider } from './notify'
 import { CaseloadPage } from './pages/CaseloadPage'
 import { ClaimPage } from './pages/ClaimPage'
@@ -19,17 +20,16 @@ const queryClient = new QueryClient({
 })
 
 function Header() {
-  const { adjusterId, setAdjusterId } = useAdjuster()
-  const adjusters = useQuery({ queryKey: ['adjusters'], queryFn: () => api<Adjuster[]>('/adjusters') })
+  const { user, signOut } = useAuth()
+  const leave = useMutation({ mutationFn: signOut })
   return (
     <header>
       <Link to="/"><strong>ProtectYou</strong> Claims Workbench</Link>
-      <label>
-        Acting as
-        <select value={adjusterId} onChange={(e) => setAdjusterId(Number(e.target.value))}>
-          {adjusters.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-      </label>
+      <div className="session">
+        <span>{user.name}</span>
+        <button disabled={leave.isPending} onClick={() => leave.mutate()}>Sign out</button>
+        <ErrorNote error={leave.error} />
+      </div>
     </header>
   )
 }
@@ -38,7 +38,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <NotifyProvider>
-      <AdjusterProvider>
+      <AuthGate>
         <BrowserRouter>
           <Header />
           <main>
@@ -49,7 +49,7 @@ createRoot(document.getElementById('root')!).render(
             </Routes>
           </main>
         </BrowserRouter>
-      </AdjusterProvider>
+      </AuthGate>
       </NotifyProvider>
     </QueryClientProvider>
   </StrictMode>,

@@ -1,11 +1,17 @@
 # API contract (v1)
 
-Base path `/api/v1`. JSON unless noted. Writes require header `X-Adjuster-Id`.
+Base path `/api/v1`. JSON unless noted.
+
+**Authentication:** session cookie. Every endpoint except login needs a signed-in adjuster. Writes
+must send header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie. The actor is always the
+signed-in adjuster.
 The contract is shaped around adjuster screens, not database tables.
 
 | Method and path | Purpose |
 |-----------------|---------|
-| `GET /adjusters` | Adjuster picker |
+| `POST /auth/login` | Form fields `username`, `password` → 204 |
+| `POST /auth/logout` | End the session → 204 |
+| `GET /auth/me` | The signed-in adjuster |
 | `GET /claims?assigneeId&status&market&type&q&sort&page&size` | Caseload |
 | `GET /claims/summary?assigneeId` | Counts and exposure per currency |
 | `GET /claims/{id}` | Full claim view |
@@ -40,7 +46,9 @@ claimant {name,email,phone}, policy {policyNumber,type,startDate,endDate}, allow
 | Status | code | Meaning |
 |--------|------|---------|
 | 400 | `VALIDATION` | Bad input; `errors` maps field to message |
-| 400 | `UNKNOWN_ADJUSTER` | Missing or invalid `X-Adjuster-Id` |
+| 401 | `UNAUTHENTICATED` | No session, or it expired |
+| 401 | `BAD_CREDENTIALS` | Wrong username or password |
+| 403 | `FORBIDDEN` | CSRF token missing or wrong |
 | 404 | `NOT_FOUND` | No such resource |
 | 409 | `STALE_CLAIM` | Changed since you loaded it |
 | 409 | `DUPLICATE_REQUEST` | `requestId` reused for something else |

@@ -1,6 +1,7 @@
 package com.protectyou.claims;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -15,7 +16,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class ClaimApiTest extends ApiTestSupport {
 
     private ResultActions send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.header("X-Adjuster-Id", "1")
+        return mvc.perform(request
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
@@ -94,7 +95,7 @@ class ClaimApiTest extends ApiTestSupport {
     }
 
     @Test
-    void invalidInputAndMissingAdjusterAreExplained() throws Exception {
+    void invalidInputAndAnonymousRequestsAreExplained() throws Exception {
         long id = newClaim("UNDER_REVIEW", "0");
 
         send(put("/api/v1/claims/{id}/reserve", id), """
@@ -103,11 +104,11 @@ class ClaimApiTest extends ApiTestSupport {
                 .andExpect(jsonPath("$.errors.amount").exists())
                 .andExpect(jsonPath("$.errors.reason").exists());
 
-        mvc.perform(post("/api/v1/claims/{id}/status", id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/claims/{id}/status", id).with(anonymous()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"toStatus":"APPROVED","expectedVersion":0}"""))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("UNKNOWN_ADJUSTER"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     @Test

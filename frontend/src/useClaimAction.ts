@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, type ClaimDetail } from './api'
-import { useAdjuster } from './adjuster'
 import { useNotify } from './notify'
 
 /** A versioned write to a claim: refreshes on success, and reloads the claim on a conflict. */
@@ -12,10 +11,9 @@ export function useClaimAction<V>(
   onDone?: () => void,
 ) {
   const client = useQueryClient()
-  const { adjusterId } = useAdjuster()
   const notify = useNotify()
   return useMutation({
-    mutationFn: (body: V) => api<ClaimDetail>(`/claims/${claimId}/${path}`, { method, body, adjusterId }),
+    mutationFn: (body: V) => api<ClaimDetail>(`/claims/${claimId}/${path}`, { method, body }),
     onSuccess: (claim, sent) => {
       notify(success(claim, sent))
       client.setQueryData(['claim', claimId], claim)

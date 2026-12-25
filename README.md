@@ -24,6 +24,9 @@ npm ci
 npm run dev
 ```
 
+Sign in as `asha`, `ben` or `citra`, password `claims-demo`. These are demo credentials, set by
+`app.security.demo-password`.
+
 Demo data is created on first start. To reset it, stop the API and delete `backend/data`.
 
 ## Tests
@@ -34,7 +37,7 @@ cd frontend && npm test && npm run build   # component tests and type check
 ```
 
 ## Five-minute demo
-1. As **Asha Tan**, see open claims, stale claims and outstanding exposure per currency.
+1. Sign in as `asha` and see open claims, stale claims and outstanding exposure per currency.
 2. Open `CLM-0003` (approved). Under Financials, record a payment and check the Timeline.
 3. Try to close it while money is outstanding: the server refuses and says why.
 4. Open `CLM-0005`, then Messages. Send to *Lion City Auto* (delivered) and to *Offline Motors*
@@ -59,14 +62,15 @@ Details: [requirements](docs/01-requirements.md) · [architecture](docs/02-archi
 [decision records](docs/04-decisions.md) · [AI Working Journal](AI_WORKING_JOURNAL.md)
 
 ## Known gaps, in the order I would tackle them
-1. **Authentication and authorisation.** `X-Adjuster-Id` is trusted, any adjuster can act on any
-   claim, and there are no authority limits. The API listens on localhost only for this reason.
+1. **Authorisation.** Any signed-in adjuster can act on any claim, with no roles or authority
+   limits. Also missing: single sign-on, login rate limiting and lockout, password management, HTTPS.
+   An open tab keeps its session alive because the screens refresh themselves.
 2. **PostgreSQL** with Testcontainers instead of H2.
 3. **Generated API types** from an OpenAPI description; today the TypeScript types are hand-kept.
 4. **End-to-end browser tests** and wider frontend coverage.
 5. **Workflow:** claim assignment, adjuster notes, inbound repairer replies, claim intake.
 6. **Documents:** virus scanning, object storage, orphan-file cleanup, inline preview.
-7. **Messaging:** real gateway with timeouts and backoff; row locking for more than one instance.
+7. **Messaging:** a real partner client; row locking and shared circuit state for more than one instance.
 8. **Operations:** structured logs, correlation ids, health and metrics, CI.
 9. The timeline and document lists are not paginated.
 

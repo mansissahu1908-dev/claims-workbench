@@ -34,7 +34,7 @@ public class ApiException extends RuntimeException {
 
     public static ApiException unknownAdjuster() {
         return new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_ADJUSTER",
-                "Header X-Adjuster-Id must name an existing adjuster.");
+                "The signed-in adjuster no longer exists. Sign in again.");
     }
 
     public static ApiException validation(String message) {

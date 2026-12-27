@@ -1,6 +1,6 @@
 package com.protectyou.claims.adjuster.repository;
 
-import com.protectyou.claims.adjuster.domain.Adjuster;
+import com.protectyou.claims.adjuster.entity.Adjuster;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;

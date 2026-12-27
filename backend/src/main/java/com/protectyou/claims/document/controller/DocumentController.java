@@ -2,7 +2,7 @@ package com.protectyou.claims.document.controller;
 
 import com.protectyou.claims.common.security.AdjusterPrincipal;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import com.protectyou.claims.document.dto.DocumentView;
+import com.protectyou.claims.document.dto.DocumentResponse;
 import com.protectyou.claims.document.dto.Download;
 import com.protectyou.claims.document.service.DocumentService;
 import java.nio.charset.StandardCharsets;
@@ -33,13 +33,13 @@ public class DocumentController {
     }
 
     @GetMapping("/claims/{claimId}/documents")
-    List<DocumentView> list(@PathVariable Long claimId) {
+    List<DocumentResponse> list(@PathVariable Long claimId) {
         return service.list(claimId);
     }
 
     @PostMapping("/claims/{claimId}/documents")
     @ResponseStatus(HttpStatus.CREATED)
-    DocumentView upload(@PathVariable Long claimId, @RequestParam("file") MultipartFile file,
+    DocumentResponse upload(@PathVariable Long claimId, @RequestParam("file") MultipartFile file,
             @RequestParam(value = "requestId", required = false) String requestId,
             @AuthenticationPrincipal AdjusterPrincipal user) {
         return service.upload(claimId, file, requestId, user.adjusterId());

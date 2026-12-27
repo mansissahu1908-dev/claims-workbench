@@ -1,6 +1,6 @@
 package com.protectyou.claims.claim.repository;
 
-import com.protectyou.claims.claim.domain.Payment;
+import com.protectyou.claims.claim.entity.Payment;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 

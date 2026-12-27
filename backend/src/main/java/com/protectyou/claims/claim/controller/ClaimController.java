@@ -2,17 +2,17 @@ package com.protectyou.claims.claim.controller;
 
 import com.protectyou.claims.common.security.AdjusterPrincipal;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import com.protectyou.claims.claim.domain.ClaimStatus;
-import com.protectyou.claims.claim.domain.PolicyType;
-import com.protectyou.claims.claim.dto.CaseloadSummary;
-import com.protectyou.claims.claim.dto.ClaimDetail;
+import com.protectyou.claims.claim.entity.ClaimStatus;
+import com.protectyou.claims.claim.entity.PolicyType;
+import com.protectyou.claims.claim.dto.CaseloadSummaryResponse;
+import com.protectyou.claims.claim.dto.ClaimDetailResponse;
 import com.protectyou.claims.claim.dto.ClaimFilter;
-import com.protectyou.claims.claim.dto.ClaimSummary;
-import com.protectyou.claims.claim.dto.EventView;
-import com.protectyou.claims.claim.dto.PageView;
+import com.protectyou.claims.claim.dto.ClaimSummaryResponse;
+import com.protectyou.claims.claim.dto.EventResponse;
+import com.protectyou.claims.claim.dto.PageResponse;
 import com.protectyou.claims.claim.dto.PaymentRequest;
-import com.protectyou.claims.claim.dto.ReserveChange;
-import com.protectyou.claims.claim.dto.StatusChange;
+import com.protectyou.claims.claim.dto.ReserveChangeRequest;
+import com.protectyou.claims.claim.dto.StatusChangeRequest;
 import com.protectyou.claims.claim.service.ClaimService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -36,7 +36,7 @@ public class ClaimController {
     }
 
     @GetMapping("/claims")
-    PageView<ClaimSummary> search(
+    PageResponse<ClaimSummaryResponse> search(
             @RequestParam(required = false) Long assigneeId,
             @RequestParam(required = false) ClaimStatus status,
             @RequestParam(required = false) String market,
@@ -49,34 +49,34 @@ public class ClaimController {
     }
 
     @GetMapping("/claims/summary")
-    CaseloadSummary summary(@RequestParam(required = false) Long assigneeId) {
+    CaseloadSummaryResponse summary(@RequestParam(required = false) Long assigneeId) {
         return service.caseload(assigneeId);
     }
 
     @GetMapping("/claims/{id}")
-    ClaimDetail detail(@PathVariable Long id) {
+    ClaimDetailResponse detail(@PathVariable Long id) {
         return service.detail(id);
     }
 
     @GetMapping("/claims/{id}/events")
-    List<EventView> events(@PathVariable Long id) {
+    List<EventResponse> events(@PathVariable Long id) {
         return service.timeline(id);
     }
 
     @PostMapping("/claims/{id}/status")
-    ClaimDetail status(@PathVariable Long id, @Valid @RequestBody StatusChange body,
+    ClaimDetailResponse status(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest body,
             @AuthenticationPrincipal AdjusterPrincipal user) {
         return service.changeStatus(id, body, user.adjusterId());
     }
 
     @PutMapping("/claims/{id}/reserve")
-    ClaimDetail reserve(@PathVariable Long id, @Valid @RequestBody ReserveChange body,
+    ClaimDetailResponse reserve(@PathVariable Long id, @Valid @RequestBody ReserveChangeRequest body,
             @AuthenticationPrincipal AdjusterPrincipal user) {
         return service.changeReserve(id, body, user.adjusterId());
     }
 
     @PostMapping("/claims/{id}/payments")
-    ClaimDetail pay(@PathVariable Long id, @Valid @RequestBody PaymentRequest body,
+    ClaimDetailResponse pay(@PathVariable Long id, @Valid @RequestBody PaymentRequest body,
             @AuthenticationPrincipal AdjusterPrincipal user) {
         return service.pay(id, body, user.adjusterId());
     }

@@ -11,8 +11,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.protectyou.claims.claim.service.ClaimActivity;
-import com.protectyou.claims.messaging.domain.RepairerMessage;
+import com.protectyou.claims.claim.service.ClaimActivityService;
+import com.protectyou.claims.messaging.entity.RepairerMessage;
 import com.protectyou.claims.messaging.gateway.PartnerUnavailableException;
 import com.protectyou.claims.messaging.gateway.RepairerGateway;
 import com.protectyou.claims.messaging.repository.RepairerMessageRepository;
@@ -34,7 +34,7 @@ class OutboxDispatcherTest {
                 .thenReturn(List.of(first, second));
         doThrow(new IllegalStateException("database unavailable")).doNothing()
                 .when(transaction).executeWithoutResult(any());
-        var dispatcher = new OutboxDispatcher(messages, mock(RepairerGateway.class), mock(ClaimActivity.class),
+        var dispatcher = new OutboxDispatcher(messages, mock(RepairerGateway.class), mock(ClaimActivityService.class),
                 transaction, Clock.systemUTC(), 3, 0);
 
         dispatcher.dispatch();
@@ -51,7 +51,7 @@ class OutboxDispatcherTest {
                 .thenReturn(List.of(message));
         doThrow(new PartnerUnavailableException("open", Duration.ofSeconds(30)))
                 .when(gateway).send(anyLong(), any(), any());
-        var dispatcher = new OutboxDispatcher(messages, gateway, mock(ClaimActivity.class),
+        var dispatcher = new OutboxDispatcher(messages, gateway, mock(ClaimActivityService.class),
                 mock(TransactionTemplate.class), Clock.systemUTC(), 3, 0);
 
         dispatcher.dispatch();

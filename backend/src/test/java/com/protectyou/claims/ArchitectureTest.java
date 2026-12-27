@@ -39,6 +39,11 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule messagingRepositoriesArePrivateToMessaging = repositoriesArePrivateTo("messaging");
 
+    @ArchTest
+    static final ArchRule onlyInterfacesOfServicesAreUsed = noClasses()
+            .that().haveNameNotMatching(".*ServiceImpl(\\$.*)?")   // an Impl and its nested classes
+            .should().dependOnClassesThat().haveSimpleNameEndingWith("ServiceImpl");
+
     private static ArchRule repositoriesArePrivateTo(String feature) {
         return noClasses()
                 .that().resideOutsideOfPackage("com.protectyou.claims." + feature + "..")

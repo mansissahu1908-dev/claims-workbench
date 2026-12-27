@@ -2,9 +2,9 @@ package com.protectyou.claims.messaging.controller;
 
 import com.protectyou.claims.common.security.AdjusterPrincipal;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import com.protectyou.claims.messaging.dto.MessageView;
-import com.protectyou.claims.messaging.dto.NewMessage;
-import com.protectyou.claims.messaging.dto.RepairerView;
+import com.protectyou.claims.messaging.dto.MessageResponse;
+import com.protectyou.claims.messaging.dto.MessageRequest;
+import com.protectyou.claims.messaging.dto.RepairerResponse;
 import com.protectyou.claims.messaging.service.MessageService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -29,25 +29,25 @@ public class MessageController {
     }
 
     @GetMapping("/repairers")
-    List<RepairerView> repairers(@RequestParam(required = false) String market) {
+    List<RepairerResponse> repairers(@RequestParam(required = false) String market) {
         return service.repairers(market);
     }
 
     @GetMapping("/claims/{claimId}/messages")
-    List<MessageView> list(@PathVariable Long claimId) {
+    List<MessageResponse> list(@PathVariable Long claimId) {
         return service.list(claimId);
     }
 
     @PostMapping("/claims/{claimId}/messages")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    MessageView send(@PathVariable Long claimId, @Valid @RequestBody NewMessage body,
+    MessageResponse send(@PathVariable Long claimId, @Valid @RequestBody MessageRequest body,
             @AuthenticationPrincipal AdjusterPrincipal user) {
         return service.queue(claimId, body.repairerId(), body.body(), body.requestId(), user.adjusterId());
     }
 
     @PostMapping("/messages/{id}/retry")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    MessageView retry(@PathVariable Long id, @AuthenticationPrincipal AdjusterPrincipal user) {
+    MessageResponse retry(@PathVariable Long id, @AuthenticationPrincipal AdjusterPrincipal user) {
         return service.retry(id, user.adjusterId());
     }
 }

@@ -1,6 +1,6 @@
 package com.protectyou.claims.messaging.repository;
 
-import com.protectyou.claims.messaging.domain.Repairer;
+import com.protectyou.claims.messaging.entity.Repairer;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 

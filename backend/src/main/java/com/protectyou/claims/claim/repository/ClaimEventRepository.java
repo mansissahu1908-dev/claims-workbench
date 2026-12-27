@@ -1,6 +1,6 @@
 package com.protectyou.claims.claim.repository;
 
-import com.protectyou.claims.claim.domain.ClaimEvent;
+import com.protectyou.claims.claim.entity.ClaimEvent;
 import java.util.List;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;

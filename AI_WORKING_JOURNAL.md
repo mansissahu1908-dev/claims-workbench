@@ -93,6 +93,16 @@ timestamps show this. Review of the result by the candidate is the remaining wor
   `X-Adjuster-Id` header was removed; the actor now comes from the session.
 - Authorisation is deliberately not included.
 
+### 13. Candidate direction: standard service and entity layout
+- The candidate supplied a target layout (controller, service with `Impl`, repository, entity, dto
+  with request and response types, mapper) and asked for the project to follow it.
+- Applied to all features, not only `claim`: `domain` renamed to `entity`, each service split into an
+  interface and `Impl`, DTOs renamed to `*Request` and `*Response`, mappers added for documents and
+  messages, and an ArchUnit rule so that callers depend on interfaces. API JSON is unchanged.
+- Unlike the example, one request type per operation was kept: status, reserve and payment accept
+  different fields, so a single `ClaimRequest` would weaken validation.
+- The AI's first rename also rewrote Spring's `data.domain` imports; the compiler caught it.
+
 ## Candidate review and overrides
 _To be written by the candidate, in their own words: what you checked, what you disagreed with,
 what you changed and why, and what you think AI did to the quality of this work._

@@ -1,7 +1,7 @@
 package com.protectyou.claims.claim.repository;
 
-import com.protectyou.claims.claim.domain.Claim;
-import com.protectyou.claims.claim.domain.ClaimStatus;
+import com.protectyou.claims.claim.entity.Claim;
+import com.protectyou.claims.claim.entity.ClaimStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;

@@ -1,7 +1,7 @@
 package com.protectyou.claims.messaging.service;
 
-import com.protectyou.claims.claim.service.ClaimActivity;
-import com.protectyou.claims.messaging.domain.RepairerMessage;
+import com.protectyou.claims.claim.service.ClaimActivityService;
+import com.protectyou.claims.messaging.entity.RepairerMessage;
 import com.protectyou.claims.messaging.gateway.PartnerUnavailableException;
 import com.protectyou.claims.messaging.gateway.RepairerGateway;
 import com.protectyou.claims.messaging.repository.RepairerMessageRepository;
@@ -22,13 +22,13 @@ public class OutboxDispatcher {
 
     private final RepairerMessageRepository messages;
     private final RepairerGateway gateway;
-    private final ClaimActivity activity;
+    private final ClaimActivityService activity;
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final int maxAttempts;
     private final Duration retryDelay;
 
-    OutboxDispatcher(RepairerMessageRepository messages, RepairerGateway gateway, ClaimActivity activity,
+    OutboxDispatcher(RepairerMessageRepository messages, RepairerGateway gateway, ClaimActivityService activity,
             TransactionTemplate transaction, Clock clock,
             @Value("${app.outbox.max-attempts}") int maxAttempts,
             @Value("${app.outbox.retry-delay-ms}") long retryDelayMs) {

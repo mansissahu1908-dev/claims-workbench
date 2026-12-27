@@ -1,6 +1,6 @@
 package com.protectyou.claims.messaging.repository;
 
-import com.protectyou.claims.messaging.domain.RepairerMessage;
+import com.protectyou.claims.messaging.entity.RepairerMessage;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;

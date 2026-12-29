@@ -73,7 +73,7 @@ The implementation baseline was recorded in:
 
 The initial baseline was Java 17 and Spring Boot 3.5, React with TypeScript and Vite, a modular monolith, H2 with Flyway, optimistic locking, a transactional outbox and local filesystem document storage. It had no authentication; session-based authentication and CSRF protection were added later (entry 16).
 
-Formal candidate approval of the architectural decisions is still pending (entry 19).
+Formal candidate approval of the architectural decisions is still pending (entry 20).
 
 ## 8. Implementation: backend domain and API
 
@@ -256,13 +256,36 @@ fixing the gaps the check exposed:
 
 The AI had written the affected code, and its earlier review had not caught these.
 
-## 19. Final candidate review and overrides
+## 19. Candidate-requested test package restructuring
 
-### 19.1 Review of the initial design
+The candidate noticed that several test classes sat directly under `com.protectyou.claims` while the
+production code was organised by feature. They asked for the tests to follow the same structure,
+with a before and after proposal and no changes until they approved it.
+
+The AI proposed, and the candidate approved:
+
+- `ClaimApiTest` and `ClosingRaceTest` under `claim`; `ClaimRulesTest` stays in `claim.entity`.
+- Splitting `DocumentAndMessageApiTest` into `document.DocumentApiTest` (4 tests) and
+  `messaging.MessageApiTest` (2 tests), because the two groups cover separate features. The split
+  was the AI's recommendation.
+- `SecurityTest` under `common.security`, matching `SecurityConfig`; `ArchitectureTest` under
+  `architecture`; `ConnectionPoolTest` under `infrastructure`.
+- `ApiTestSupport` under a shared `support` package.
+
+Test method bodies were not changed; only packages, imports and the class split. A clean build ran
+41 backend tests with no failures, the same number as before.
+
+A clean build matters after moving classes. Earlier, backend tests had failed because compiled
+classes from the old `domain` packages were still in `target` after the rename to `entity`, so
+Hibernate found two entities named `Adjuster`.
+
+## 20. Final candidate review and overrides
+
+### 20.1 Review of the initial design
 
 I understood and reviewed the initial design recommendations rather than treating them as decisions that should be accepted automatically. These included the modular-monolith architecture, H2 with Flyway, optimistic locking, request-level idempotency, transactional outbox messaging and local document storage. I considered how the proposals addressed the assessment workflow, data consistency and the limited time available for implementation. The initial implementation proceeded using the proposed direction, and I carried out a deeper review of the working implementation and its design during the later review and improvement steps recorded above.
 
-### 19.2 Architectural decisions I approved
+### 20.2 Architectural decisions I approved
 
 I approved the following decisions for the reasons described here:
 
@@ -272,7 +295,7 @@ I approved the following decisions for the reasons described here:
 - **H2 with Flyway:** H2 file storage made the application easier to run locally for the assessment without requiring a separately installed database. Flyway still provides controlled, repeatable schema and demo-data migrations. PostgreSQL remains a sensible next step for production-oriented validation.
 - **Spring Security authentication:** Although authentication was not required by the brief, I chose to add session-based authentication because claims contain claimant and financial information and changes should be attributable to an authenticated adjuster. Deriving the actor from the session is safer than trusting an adjuster ID supplied by the client. Role-based authorisation was left outside the implementation scope.
 
-### 19.3 Changes I directed rather than accepting the initial implementation unchanged
+### 20.3 Changes I directed rather than accepting the initial implementation unchanged
 
 I asked for several improvements after reviewing the implementation and its structure:
 
@@ -284,7 +307,7 @@ I asked for several improvements after reviewing the implementation and its stru
 
 These were candidate-directed changes to the initial implementation. They are not recorded as wholesale rejection of the original architecture; they strengthened its structure, safety and operational behaviour.
 
-### 19.4 Defects and risks I reviewed with AI assistance
+### 20.4 Defects and risks I reviewed with AI assistance
 
 Claude helped investigate and implement fixes for the following issues. My contribution was to review the findings, question the observed behaviour and verify the resulting changes through tests; I am not claiming that I independently discovered or implemented every defect and fix.
 
@@ -297,10 +320,10 @@ Claude helped investigate and implement fixes for the following issues. My contr
 
 The review also considered related claim-closing races and UI inconsistencies recorded in entry 18, including attempts to add documents or messages while a claim was being closed and a reserve form being displayed when the server would reject the change. I approved addressing the gaps identified by that review.
 
-### 19.5 What this review demonstrates about my use of AI
+### 20.5 What this review demonstrates about my use of AI
 
 I used Claude as an implementation and investigation assistant, not as a substitute for engineering review. I supplied the technology direction and later specific structural, reliability, security and review requests. When issues appeared, I asked for the behaviour and findings to be examined, reviewed the proposed changes and used tests to check the resulting implementation. The review process also exposed issues that an earlier AI review had missed, which reinforced the need to validate generated code against the requirements and actual application behaviour.
 
-### 19.6 Remaining reflection
+### 20.6 Remaining reflection
 
 I still need to add my personal reflection on the three most important lessons from this process and prioritise what I would improve with more implementation time. These should be completed in my own words before submission. The known gaps and possible next steps are documented elsewhere in the project and should be prioritised based on security, production readiness and the assessment's scope.

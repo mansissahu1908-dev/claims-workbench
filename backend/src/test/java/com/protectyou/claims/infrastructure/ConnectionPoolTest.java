@@ -1,7 +1,8 @@
-package com.protectyou.claims;
+package com.protectyou.claims.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.protectyou.claims.support.ApiTestSupport;
 import com.zaxxer.hikari.HikariDataSource;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;

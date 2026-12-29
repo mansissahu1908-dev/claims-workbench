@@ -1,6 +1,7 @@
 package com.protectyou.claims.claim.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.protectyou.claims.common.exception.ApiException;
@@ -59,5 +60,36 @@ class ClaimRulesTest {
     void reserveCannotDropBelowPaid() {
         assertThatThrownBy(() -> claim(ClaimStatus.APPROVED, "100", "50").changeReserve(new BigDecimal("49"), NOW))
                 .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void reserveCannotChangeOnAClosedOrRejectedClaim() {
+        for (ClaimStatus status : new ClaimStatus[] {ClaimStatus.CLOSED, ClaimStatus.REJECTED}) {
+            assertThatThrownBy(() -> claim(status, "100", "100").changeReserve(new BigDecimal("200"), NOW))
+                    .hasMessageContaining("reserve cannot change");
+        }
+    }
+
+    @Test
+    void reasonIsNeededToRequestInformationOrSendAClaimBack() {
+        assertThatThrownBy(() -> claim(ClaimStatus.UNDER_REVIEW, "0", "0")
+                .transitionTo(ClaimStatus.AWAITING_INFO, null, NOW))
+                .hasMessageContaining("reason");
+        for (ClaimStatus decided : new ClaimStatus[] {ClaimStatus.APPROVED, ClaimStatus.REJECTED,
+                ClaimStatus.CLOSED}) {
+            assertThatThrownBy(() -> claim(decided, "0", "0").transitionTo(ClaimStatus.UNDER_REVIEW, null, NOW))
+                    .hasMessageContaining("reason");
+        }
+        // Picking a claim up, or resuming it once information arrives, needs none.
+        for (ClaimStatus waiting : new ClaimStatus[] {ClaimStatus.NEW, ClaimStatus.AWAITING_INFO}) {
+            assertThatCode(() -> claim(waiting, "0", "0").transitionTo(ClaimStatus.UNDER_REVIEW, null, NOW))
+                    .doesNotThrowAnyException();
+        }
+    }
+
+    @Test
+    void zeroPaymentIsRefused() {
+        assertThatThrownBy(() -> claim(ClaimStatus.APPROVED, "100", "0").pay(BigDecimal.ZERO, NOW))
+                .hasMessageContaining("positive");
     }
 }

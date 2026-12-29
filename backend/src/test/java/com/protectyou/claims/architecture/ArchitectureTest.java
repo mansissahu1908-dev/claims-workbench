@@ -1,4 +1,4 @@
-package com.protectyou.claims;
+package com.protectyou.claims.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 

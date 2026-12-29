@@ -1,4 +1,4 @@
-package com.protectyou.claims;
+package com.protectyou.claims.support;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;

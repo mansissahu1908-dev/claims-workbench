@@ -45,9 +45,9 @@ checking migrations (the seed data uses `DATEADD`), and Testcontainers tests.
 **How:** Status, reserve and payment requests carry `expectedVersion`. The service compares it with
 the claim's version, and JPA `@Version` catches writes that race past that check. Both return 409
 `STALE_CLAIM`, and the UI reloads the claim.
-**In the UI:** The reserve and payment forms keep the version seen when typing began, and block
-saving until the adjuster confirms if it has moved. Status buttons send the version currently on
-screen, so a background refresh just before the click is not flagged.
+**In the UI:** The reserve and payment forms and the status actions keep the version seen when
+editing began, and block the action until the adjuster confirms if it has moved. A status button
+clicked without typing a reason sends the version currently on screen.
 **Trade-off:** No locks are held while an adjuster is thinking, but the loser of a conflict must
 review and resubmit. Pessimistic locks would avoid that at the cost of blocking and lock expiry.
 **Not covered:** Documents and messages update the claim's last-activity time without raising its
@@ -56,6 +56,8 @@ version, so they do not block editors.
 ## ADR-6: Database outbox for repairer messages
 **Alternative:** Message broker, or calling the partner inside the request.
 **Why:** Survives restarts without extra infrastructure.
+**Client retries:** The browser keeps the `requestId` of an unconfirmed payment, message or upload
+for the life of the tab, so sending the same content again after a reload is not applied twice.
 **How:** The request only saves a `PENDING` message. A scheduler runs every 2 s, takes up to 20 due
 messages and sends them one at a time, outside any database transaction.
 **Failure:** A failed or timed-out call uses one of 3 attempts (next tries after 5 s, then 10 s),
@@ -135,7 +137,8 @@ outstanding compares raw numbers across currencies.
 **Rules:** A reason is required to reject, request information, send back to review or reopen.
 Rejecting or closing needs nothing outstanding. Payments need `APPROVED`. The reserve cannot change
 on a `CLOSED` or `REJECTED` claim, or fall below the amount paid. A `CLOSED` claim accepts no new
-documents or messages; existing ones stay readable.
+documents or messages (including message retries); existing ones stay readable. Recording that
+activity is a conditional update, so it cannot slip in while the claim is being closed.
 **Why:** One place to read and test the rules; the UI offers only the moves the server returns.
 
 ## ADR-12: One transaction per write; reserve history in the timeline
@@ -171,12 +174,8 @@ It is flagged and counted; "longest untouched" is the last-update sort ascending
 
 ## Known unresolved gaps
 - No authorisation, login rate limiting or lockout.
-- Closing a claim while a document or message is being added to it is not locked against, so the
-  addition can land on a closed claim.
-- Status buttons lack the edit-version protection described in ADR-5.
-- A form's `requestId` is held only in the page. After a lost response, leaving the tab or reloading
-  and entering the same payment or message again can apply it twice.
-- The reserve form is shown on `CLOSED` and `REJECTED` claims; the server refuses the change.
+- An unconfirmed write is only remembered in the same browser tab. After closing it, entering the
+  same payment again would apply it again; the server does not require unique payment references.
 - Reserve history is text in the timeline only.
 - One application instance only: dispatcher, circuit state and sessions are local.
 - No real partner integration.

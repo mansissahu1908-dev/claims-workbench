@@ -58,6 +58,8 @@ public class ClaimActivityServiceImpl implements ClaimActivityService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void logActivity(Long claimId, String type, String detail, Long actorId) {
         log(claimId, type, detail, actorId);
-        claims.touch(claimId, clock.instant());
+        if (claims.touchUnlessClosed(claimId, clock.instant()) == 0) {
+            throw ApiException.rule("The claim is closed. Reopen it first.");
+        }
     }
 }

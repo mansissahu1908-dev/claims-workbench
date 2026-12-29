@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, DUPLICATE_HELP, isDuplicate, type ClaimDetail, type Message, type Repairer } from '../api'
+import { requestIdFor, settle } from '../requestIds'
 import { dateTime, label } from '../format'
 import { useNotify } from '../notify'
 import { ErrorNote, Loading } from './Feedback'
@@ -10,7 +11,8 @@ export function Messages({ claim }: { claim: ClaimDetail }) {
   const notify = useNotify()
   const [repairerId, setRepairerId] = useState('')
   const [body, setBody] = useState('')
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const scope = `message:${claim.id}`
+  const content = () => [Number(repairerId), body]
 
   const repairers = useQuery({
     queryKey: ['repairers', claim.market],
@@ -27,14 +29,15 @@ export function Messages({ claim }: { claim: ClaimDetail }) {
   }
   const send = useMutation({
     mutationFn: () => api<Message>(`/claims/${claim.id}/messages`, {
-      method: 'POST', body: { repairerId: Number(repairerId), body, requestId },
+      method: 'POST', body: { repairerId: Number(repairerId), body, requestId: requestIdFor(scope, content()) },
     }),
     onSuccess: (message) => {
       notify(`Message to ${message.repairerName} queued`)
-      setBody(''); setRequestId(crypto.randomUUID()); refresh()
+      settle(scope, content())
+      setBody(''); refresh()
     },
     onError: (error) => {
-      if (isDuplicate(error)) { setRequestId(crypto.randomUUID()); refresh() }
+      if (isDuplicate(error)) { settle(scope, content()); refresh() }
     },
   })
   const retry = useMutation({

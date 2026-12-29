@@ -56,7 +56,7 @@ describe('ReserveForm', () => {
 
     view.rerender(<ReserveForm claim={{ ...claim, version: 4 }} />)
 
-    expect(screen.getByRole('alert').textContent).toContain('changed while you were typing')
+    expect(screen.getByRole('alert').textContent).toContain('changed while you were editing')
     expect((screen.getByText('Save reserve') as HTMLButtonElement).disabled).toBe(true)
   })
 })

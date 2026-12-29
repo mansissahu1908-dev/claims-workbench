@@ -44,7 +44,7 @@ spreadsheets and email. The Claims Workbench gives them one place to work a case
 - The reserve cannot go below the amount already paid.
 - Payments are allowed only on `APPROVED` claims and cannot exceed outstanding.
 - `REJECTED` and `CLOSED` require outstanding to be zero, so exposure is released deliberately.
-- Reserve cannot be changed on a `CLOSED` claim.
+- Reserve cannot be changed on a `CLOSED` or `REJECTED` claim.
 - A `CLOSED` claim accepts no new messages or documents; reopen it first. Existing ones stay readable.
 - A claim is *stale* if it is open (not `CLOSED` or `REJECTED`) and unchanged for 7 days.
 

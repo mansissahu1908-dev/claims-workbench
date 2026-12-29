@@ -42,7 +42,8 @@ cd frontend && npm test && npm run build   # component tests and type check
 3. Try to close it while money is outstanding: the server refuses and says why.
 4. Open `CLM-0005`, then Messages. Send to *Lion City Auto* (delivered) and to *Offline Motors*
    (retries, fails, can be retried).
-5. Open one claim in two tabs. Change status in one, then act in the other: no silent overwrite.
+5. Open one claim's Financials in two tabs. Type a new reserve in the second without saving, save a
+   different one in the first, then return: it warns you and blocks saving. No silent overwrite.
 
 ## Key design decisions
 | Decision | Why |

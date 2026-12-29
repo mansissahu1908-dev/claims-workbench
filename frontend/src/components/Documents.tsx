@@ -1,20 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
 import { api, type Doc } from '../api'
+import { requestIdFor, settle } from '../requestIds'
 import { dateTime } from '../format'
 import { useNotify } from '../notify'
 import { ErrorNote, Loading } from './Feedback'
 
 interface Upload { file: File; requestId: string }
 
-const sameFile = (a: File, b: File) =>
-  a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
+const content = (file: File) => [file.name, file.size, file.lastModified]
 
 export function Documents({ claimId, closed }: { claimId: number; closed: boolean }) {
   const client = useQueryClient()
   const notify = useNotify()
-  // Kept until success, so retrying the same file cannot store it twice.
-  const unfinished = useRef<Upload | null>(null)
+  const scope = `document:${claimId}`
   const docs = useQuery({ queryKey: ['documents', claimId], queryFn: () => api<Doc[]>(`/claims/${claimId}/documents`) })
   const upload = useMutation({
     mutationFn: ({ file, requestId }: Upload) => {
@@ -23,20 +21,15 @@ export function Documents({ claimId, closed }: { claimId: number; closed: boolea
       body.append('requestId', requestId)
       return api<Doc>(`/claims/${claimId}/documents`, { method: 'POST', body })
     },
-    onSuccess: (doc) => {
-      unfinished.current = null
+    onSuccess: (doc, sent) => {
+      settle(scope, content(sent.file))
       notify(`${doc.filename} uploaded`)
       client.invalidateQueries({ queryKey: ['documents', claimId] })
       client.invalidateQueries({ queryKey: ['events', claimId] })
     },
   })
 
-  const start = (file: File) => {
-    const previous = unfinished.current
-    const next = previous && sameFile(previous.file, file) ? previous : { file, requestId: crypto.randomUUID() }
-    unfinished.current = next
-    upload.mutate(next)
-  }
+  const start = (file: File) => upload.mutate({ file, requestId: requestIdFor(scope, content(file)) })
 
   return (
     <section className="card">

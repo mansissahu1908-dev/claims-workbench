@@ -40,8 +40,14 @@ public interface ClaimRepository extends JpaRepository<Claim, Long>, JpaSpecific
             """)
     long countStale(Collection<ClaimStatus> open, Instant before, Long assigneeId);
 
-    /** Records activity (document, message) without bumping the version, so editors are not blocked. */
+    /**
+     * Records activity (document, message) without bumping the version, so editors are not blocked.
+     * The update locks the row, so it cannot interleave with closing the claim. Returns 0 if closed.
+     */
     @Modifying
-    @Query("update Claim c set c.updatedAt = :now where c.id = :id")
-    void touch(Long id, Instant now);
+    @Query("""
+            update Claim c set c.updatedAt = :now
+            where c.id = :id and c.status <> com.protectyou.claims.claim.entity.ClaimStatus.CLOSED
+            """)
+    int touchUnlessClosed(Long id, Instant now);
 }

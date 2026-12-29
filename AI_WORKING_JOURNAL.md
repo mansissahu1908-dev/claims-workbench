@@ -73,7 +73,7 @@ The implementation baseline was recorded in:
 
 The initial baseline was Java 17 and Spring Boot 3.5, React with TypeScript and Vite, a modular monolith, H2 with Flyway, optimistic locking, a transactional outbox and local filesystem document storage. It had no authentication; session-based authentication and CSRF protection were added later (entry 16).
 
-Formal candidate approval of the architectural decisions is still pending (entry 18).
+Formal candidate approval of the architectural decisions is still pending (entry 19).
 
 ## 8. Implementation: backend domain and API
 
@@ -243,16 +243,64 @@ Separate request types were retained for individual operations because status, r
 
 During the initial rename, Spring's `data.domain` imports were also modified accidentally. Compilation caught the issue.
 
-## 18. Final candidate review and overrides
+## 18. Gaps found while verifying the decision records
 
-To be completed by the candidate.
+The candidate supplied 14 findings to check the decision records against the code, then approved
+fixing the gaps the check exposed:
 
-Record in your own words:
+- Status actions lacked the stale-edit protection of the reserve and payment forms.
+- A lost response followed by a reload could apply a payment or message twice.
+- A document or message could be added while the claim was being closed.
+- The reserve form was shown where the server refuses the change.
+- The requirements and the README demo step did not match the behaviour.
 
-- Which initial design recommendations you reviewed.
-- Which architectural decisions you approved and why.
-- Which AI recommendations you changed or rejected.
-- Which implementation defects you personally investigated.
-- Which fixes you approved.
-- What you learned from the AI-assisted development process.
-- What you would improve further if given more implementation time.
+The AI had written the affected code, and its earlier review had not caught these.
+
+## 19. Final candidate review and overrides
+
+### 19.1 Review of the initial design
+
+I understood and reviewed the initial design recommendations rather than treating them as decisions that should be accepted automatically. These included the modular-monolith architecture, H2 with Flyway, optimistic locking, request-level idempotency, transactional outbox messaging and local document storage. I considered how the proposals addressed the assessment workflow, data consistency and the limited time available for implementation. The initial implementation proceeded using the proposed direction, and I carried out a deeper review of the working implementation and its design during the later review and improvement steps recorded above.
+
+### 19.2 Architectural decisions I approved
+
+I approved the following decisions for the reasons described here:
+
+- **Modular monolith:** The application supports one cohesive claims workflow and had a limited assessment timeline. A modular monolith avoided the additional operational and development complexity of multiple services, including inter-service communication, distributed transactions and separate deployment. Organising the code by feature still gives the business areas clear boundaries and leaves room to extract a module later if there is a real need.
+- **Optimistic locking:** Multiple adjusters may work with the same claim. A version field allows the application to detect an update based on stale data and reject it instead of silently overwriting another adjuster's changes. This protects claim and financial information without requiring pessimistic locking for every update.
+- **Transactional outbox:** Updating claim data and delivering a repairer message are separate operations. Persisting the message intent in the same database transaction as the business change prevents the application from losing the intent to send a message if the external delivery fails. A dispatcher can then retry delivery and record its outcome.
+- **H2 with Flyway:** H2 file storage made the application easier to run locally for the assessment without requiring a separately installed database. Flyway still provides controlled, repeatable schema and demo-data migrations. PostgreSQL remains a sensible next step for production-oriented validation.
+- **Spring Security authentication:** Although authentication was not required by the brief, I chose to add session-based authentication because claims contain claimant and financial information and changes should be attributable to an authenticated adjuster. Deriving the actor from the session is safer than trusting an adjuster ID supplied by the client. Role-based authorisation was left outside the implementation scope.
+
+### 19.3 Changes I directed rather than accepting the initial implementation unchanged
+
+I asked for several improvements after reviewing the implementation and its structure:
+
+- I requested package-by-feature organisation, with controller, service, repository, entity, DTO and mapper responsibilities kept within the relevant feature. I also requested service interfaces and implementations across the features so callers depend on service contracts rather than concrete implementations.
+- I requested ArchUnit rules to enforce architectural boundaries and catch unwanted dependencies through automated tests.
+- I requested stronger external-call fault tolerance, including bounded calls, time limits and a circuit breaker, as well as explicit database connection-pool limits and database timeouts.
+- I requested Spring Security with session-based login and CSRF protection, and removal of the trusted client-supplied `X-Adjuster-Id` header.
+- I asked for a senior-level code review and for findings to be listed before changes were made. I then approved targeted fixes and usability improvements rather than asking for an unrestricted rewrite.
+
+These were candidate-directed changes to the initial implementation. They are not recorded as wholesale rejection of the original architecture; they strengthened its structure, safety and operational behaviour.
+
+### 19.4 Defects and risks I reviewed with AI assistance
+
+Claude helped investigate and implement fixes for the following issues. My contribution was to review the findings, question the observed behaviour and verify the resulting changes through tests; I am not claiming that I independently discovered or implemented every defect and fix.
+
+- **Outbox retry timestamp precision:** A retry test showed that a message remained `PENDING` after repeated dispatch runs, while logs showed fewer delivery attempts than expected. The investigation attributed this to a precision mismatch between the Java clock and the database timestamp. The application clock was truncated to microsecond precision, and the test suite passed five consecutive runs after the correction.
+- **Stale data during frontend refresh:** Background refetching could replace the version associated with an adjuster's open edit form. That could undermine the purpose of backend optimistic locking by making the UI submit a newer version than the one the adjuster originally reviewed. The form was changed to preserve the version from the start of editing and to require confirmation if the server version changes.
+- **Payment retry validation:** The review found that retry validation did not correctly account for the payment reference. This was corrected so a retry is checked against the relevant reference, helping prevent an unintended duplicate or incorrect payment operation.
+- **Duplicate document uploads after timeout:** A timeout or lost response could leave the client unsure whether an upload had succeeded. Idempotent upload handling and duplicate-request recovery were added so retrying the same operation does not create another document within the supported idempotency scope.
+- **Stale status updates:** Status actions did not initially have the same stale-edit protection as reserve and payment forms. This gap was identified during the decision-record verification and addressed so status changes are also protected against updates based on outdated claim information.
+- **Lost responses and duplicate operations:** A payment or message could be applied again if the server completed the operation but the response was lost and the user retried after reloading. The implementation was strengthened with request-level idempotency and retry recovery to make these operations safer.
+
+The review also considered related claim-closing races and UI inconsistencies recorded in entry 18, including attempts to add documents or messages while a claim was being closed and a reserve form being displayed when the server would reject the change. I approved addressing the gaps identified by that review.
+
+### 19.5 What this review demonstrates about my use of AI
+
+I used Claude as an implementation and investigation assistant, not as a substitute for engineering review. I supplied the technology direction and later specific structural, reliability, security and review requests. When issues appeared, I asked for the behaviour and findings to be examined, reviewed the proposed changes and used tests to check the resulting implementation. The review process also exposed issues that an earlier AI review had missed, which reinforced the need to validate generated code against the requirements and actual application behaviour.
+
+### 19.6 Remaining reflection
+
+I still need to add my personal reflection on the three most important lessons from this process and prioritise what I would improve with more implementation time. These should be completed in my own words before submission. The known gaps and possible next steps are documented elsewhere in the project and should be prioritised based on security, production readiness and the assessment's scope.

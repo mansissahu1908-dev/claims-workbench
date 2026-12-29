@@ -2,33 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { DUPLICATE_HELP, isDuplicate, type ClaimDetail } from '../api'
 import { money } from '../format'
+import { requestIdFor, settle } from '../requestIds'
 import { useClaimAction } from '../useClaimAction'
 import { Confirm } from './Confirm'
+import { ChangedWarning, useEditBase } from './editBase'
 import { ErrorNote } from './Feedback'
-
-/**
- * Remembers the version the adjuster was looking at when they started typing. Without this, a
- * background refetch would move the version forward and their write would silently overwrite
- * a change they never saw.
- */
-function useEditBase(current: number) {
-  const [base, setBase] = useState<number | null>(null)
-  return {
-    version: base ?? current,
-    changedUnderneath: base !== null && base !== current,
-    start: () => setBase((b) => b ?? current),
-    reset: () => setBase(null),
-  }
-}
-
-function ChangedWarning({ onReview }: { onReview: () => void }) {
-  return (
-    <div role="alert" className="warning">
-      This claim changed while you were typing. Check the figures, then
-      <button type="button" onClick={onReview}>confirm</button>
-    </div>
-  )
-}
 
 export function ReserveForm({ claim }: { claim: ClaimDetail }) {
   const [amount, setAmount] = useState('')
@@ -39,6 +17,9 @@ export function ReserveForm({ claim }: { claim: ClaimDetail }) {
     (saved) => `Reserve on ${saved.claimNumber} set to ${money(saved.reserve, saved.currency)}`,
     () => { setAmount(''); setReason(''); edit.reset() })
 
+  if (claim.status === 'CLOSED' || claim.status === 'REJECTED') {
+    return <section className="card muted">The reserve cannot change on a {claim.status.toLowerCase()} claim.</section>
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     reserve.mutate({ amount: Number(amount), reason, expectedVersion: edit.version })
@@ -65,16 +46,18 @@ export function ReserveForm({ claim }: { claim: ClaimDetail }) {
 export function PaymentForm({ claim }: { claim: ClaimDetail }) {
   const [amount, setAmount] = useState('')
   const [reference, setReference] = useState('')
-  // Stays the same across retries so the server applies the payment once.
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const scope = `payment:${claim.id}`
   const edit = useEditBase(claim.version)
   const [confirming, setConfirming] = useState(false)
   const client = useQueryClient()
   const pay = useClaimAction<{ amount: number; reference: string; requestId: string; expectedVersion: number }>(
     claim.id, 'payments', 'POST',
-    (saved, sent) => `Payment of ${money(sent.amount, saved.currency)} recorded on ${saved.claimNumber}`,
+    (saved, sent) => {
+      settle(scope, [sent.amount, sent.reference.trim()])
+      return `Payment of ${money(sent.amount, saved.currency)} recorded on ${saved.claimNumber}`
+    },
     () => {
-      setAmount(''); setReference(''); setRequestId(crypto.randomUUID()); edit.reset()
+      setAmount(''); setReference(''); edit.reset()
     })
 
   if (claim.status !== 'APPROVED') {
@@ -86,11 +69,13 @@ export function PaymentForm({ claim }: { claim: ClaimDetail }) {
   }
   const send = () => {
     setConfirming(false)
+    const content = [Number(amount), reference.trim()]
+    const requestId = requestIdFor(scope, content)
     pay.mutate({ amount: Number(amount), reference, requestId, expectedVersion: edit.version }, {
       onError: (error) => {
         if (!isDuplicate(error)) return
         // A new id lets a deliberate second payment through; the reload forces a review first.
-        setRequestId(crypto.randomUUID())
+        settle(scope, content)
         client.invalidateQueries({ queryKey: ['claim', claim.id] })
         client.invalidateQueries({ queryKey: ['events', claim.id] })
       },

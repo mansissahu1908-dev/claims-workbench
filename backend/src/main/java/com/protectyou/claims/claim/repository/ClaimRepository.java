@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -21,6 +22,10 @@ public interface ClaimRepository extends JpaRepository<Claim, Long>, JpaSpecific
     @EntityGraph(attributePaths = {"policy", "policy.holder"})
     Page<Claim> findAll(Specification<Claim> spec, Pageable pageable);
 
+    Optional<Claim> findByIdAndAssigneeId(Long id, Long assigneeId);
+
+    boolean existsByIdAndAssigneeId(Long id, Long assigneeId);
+
     record Exposure(String currency, BigDecimal outstanding, long claimCount) {
     }
 
@@ -28,7 +33,7 @@ public interface ClaimRepository extends JpaRepository<Claim, Long>, JpaSpecific
             select new com.protectyou.claims.claim.repository.ClaimRepository$Exposure(
                 c.currency, sum(c.reserveAmount - c.paidAmount), count(c))
             from Claim c
-            where c.status in :open and (:assigneeId is null or c.assignee.id = :assigneeId)
+            where c.status in :open and c.assignee.id = :assigneeId
             group by c.currency order by c.currency
             """)
     List<Exposure> exposure(Collection<ClaimStatus> open, Long assigneeId);
@@ -36,7 +41,7 @@ public interface ClaimRepository extends JpaRepository<Claim, Long>, JpaSpecific
     @Query("""
             select count(c) from Claim c
             where c.status in :open and c.updatedAt < :before
-              and (:assigneeId is null or c.assignee.id = :assigneeId)
+              and c.assignee.id = :assigneeId
             """)
     long countStale(Collection<ClaimStatus> open, Instant before, Long assigneeId);
 

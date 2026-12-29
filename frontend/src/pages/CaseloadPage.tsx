@@ -2,7 +2,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Caseload, type ClaimSummary, type Page } from '../api'
-import { useAuth } from '../auth'
 import { ErrorNote, Loading } from '../components/Feedback'
 import { dateTime, label, money } from '../format'
 
@@ -10,9 +9,7 @@ const STATUSES = ['NEW', 'UNDER_REVIEW', 'AWAITING_INFO', 'APPROVED', 'REJECTED'
 const MARKETS = ['SG', 'HK', 'AU', 'MY', 'TH', 'ID']
 
 export function CaseloadPage() {
-  const adjusterId = useAuth().user.id
   const [params, setParams] = useSearchParams()
-  const everyone = params.get('scope') === 'all'
   const page = Number(params.get('page') ?? 0)
 
   const update = (key: string, value: string) => {
@@ -33,9 +30,8 @@ export function CaseloadPage() {
     return () => clearTimeout(timer)
   }, [search, params])
 
+  // The server returns only the signed-in adjuster's claims.
   const query = new URLSearchParams(params)
-  query.delete('scope')
-  if (!everyone) query.set('assigneeId', String(adjusterId))
 
   const claims = useQuery({
     queryKey: ['claims', 'list', query.toString()],
@@ -44,8 +40,8 @@ export function CaseloadPage() {
     refetchInterval: 30_000,
   })
   const summary = useQuery({
-    queryKey: ['claims', 'summary', everyone ? 'all' : adjusterId],
-    queryFn: () => api<Caseload>(`/claims/summary${everyone ? '' : `?assigneeId=${adjusterId}`}`),
+    queryKey: ['claims', 'summary'],
+    queryFn: () => api<Caseload>('/claims/summary'),
     refetchInterval: 30_000,
   })
 
@@ -61,7 +57,7 @@ export function CaseloadPage() {
 
   return (
     <>
-      <h1>{everyone ? 'All claims' : 'My caseload'}</h1>
+      <h1>My caseload</h1>
       <ErrorNote error={summary.error} onRetry={summary.refetch} />
       {summary.data && (
         <div className="tiles">
@@ -81,13 +77,6 @@ export function CaseloadPage() {
           Search
           <input type="search" placeholder="Claim number or claimant" value={search}
             onChange={(e) => setSearch(e.target.value)} />
-        </label>
-        <label>
-          Assigned to
-          <select value={everyone ? 'all' : ''} onChange={(e) => update('scope', e.target.value)}>
-            <option value="">Me</option>
-            <option value="all">Everyone</option>
-          </select>
         </label>
         {select('status', 'Status', STATUSES)}
         {select('market', 'Market', MARKETS)}

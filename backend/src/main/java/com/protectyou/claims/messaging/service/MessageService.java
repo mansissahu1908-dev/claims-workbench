@@ -8,7 +8,7 @@ public interface MessageService {
 
     List<RepairerResponse> repairers(String market);
 
-    List<MessageResponse> list(Long claimId);
+    List<MessageResponse> list(Long claimId, Long actorId);
 
     /** Only records the message; the dispatcher delivers it. */
     MessageResponse queue(Long claimId, Long repairerId, String body, String requestId, Long actorId);

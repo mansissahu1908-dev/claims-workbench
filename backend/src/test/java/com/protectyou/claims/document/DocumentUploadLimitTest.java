@@ -2,6 +2,8 @@ package com.protectyou.claims.document;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.protectyou.claims.support.TestData;
+import com.protectyou.claims.support.TestData.TestAdjuster;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.CookieManager;
@@ -12,10 +14,14 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 
 /**
  * The size limit is enforced by the servlet container, which MockMvc skips, so this runs a real
@@ -26,6 +32,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
         "app.documents-dir=target/test-documents",
         "app.outbox.delay-ms=3600000"
 })
+@Import(TestData.class)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DocumentUploadLimitTest {
 
     private static final int LIMIT = 10 * 1024 * 1024;
@@ -36,14 +44,27 @@ class DocumentUploadLimitTest {
 
     @LocalServerPort
     private int port;
+    @Autowired
+    private TestData data;
+
+    private TestAdjuster adjuster;
+    private long claimId;
+
+    @BeforeAll
+    void createAdjusterAndClaim() {
+        adjuster = data.adjuster();
+        claimId = data.claim(data.policy("SG", "Claimant"), adjuster.id(), "NEW", "SGD", "0");
+    }
 
     @BeforeEach
     void signIn() throws Exception {
+        cookies.getCookieStore().removeAll();   // each test signs in afresh
         send(request("/api/v1/auth/me").GET());   // hands out the CSRF cookie
         var login = send(request("/api/v1/auth/login")
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .header("X-XSRF-TOKEN", csrfToken())
-                .POST(BodyPublishers.ofString("username=asha&password=claims-demo")));
+                .POST(BodyPublishers.ofString(
+                        "username=" + adjuster.username() + "&password=" + adjuster.password())));
         assertThat(login.statusCode()).isEqualTo(204);
         send(request("/api/v1/auth/me").GET());   // the token changes at sign-in
     }
@@ -76,7 +97,7 @@ class DocumentUploadLimitTest {
         body.write(file);
         body.write(ascii("\r\n--" + BOUNDARY + "--\r\n"));
 
-        return send(request("/api/v1/claims/1/documents")
+        return send(request("/api/v1/claims/" + claimId + "/documents")
                 .header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
                 .header("X-XSRF-TOKEN", csrfToken())
                 .POST(BodyPublishers.ofByteArray(body.toByteArray())));

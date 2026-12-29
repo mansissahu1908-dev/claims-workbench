@@ -107,8 +107,7 @@ The acting adjuster comes from the session, never from the request.
 **Demo limits:** Seeded users share a demo password set in `application.yml`; only its hash is
 stored in the database. The server listens on localhost over plain HTTP, and the cookie is not
 marked Secure.
-**Authentication only:** There is no authorisation. Any signed-in adjuster can read and change any
-claim and download any document; the caseload's "assigned to me" is a filter, not a restriction.
+**Access:** Authentication says who is acting; what they may reach is ADR-15.
 **Cost:** Session state lives in one instance. No roles, lockout or rate limiting.
 
 ## ADR-10: Money as BigDecimal with two decimal places
@@ -172,8 +171,25 @@ is stable. Pages are limited to 100.
 It is flagged and counted; "longest untouched" is the last-update sort ascending.
 **Not modelled:** Claims have no due date, so there is no overdue rule.
 
+## ADR-15: Only the assigned adjuster may access a claim
+**Choice:** Every claim operation requires the signed-in adjuster to be the claim's assignee. One
+class, `ClaimAccess`, decides this for claims, documents and messages. Documents and messages
+addressed by their own id are resolved to their claim first.
+**Alternative:** Anyone views, only the assignee changes; or role-based access with supervisors.
+**Why:** Claimant, financial and document data should reach only the person handling the claim.
+Read-only access for others would still expose it, and there is no requirement that defines roles.
+**Not disclosed:** Another adjuster's claim returns the same 404 as a missing one. Ownership is
+checked before version, status and request id, so those cannot reveal that a claim exists.
+**Lists:** The server filters by the signed-in adjuster; the client cannot name one. The "Everyone"
+view was removed.
+**Cost and limits:** No cover for absence, no team view and no reassignment. The check is in the
+service layer, not the database, so a new endpoint must call it. A request id is unique across all
+claims, so reusing one returns 409, which shows only that the id was used. The background message
+dispatcher runs without a user and delivers messages queued by the owner.
+
 ## Known unresolved gaps
-- No authorisation, login rate limiting or lockout.
+- No roles, supervisor access, reassignment or authority limits (ADR-15).
+- No login rate limiting or lockout.
 - An unconfirmed write is only remembered in the same browser tab. After closing it, entering the
   same payment again would apply it again; the server does not require unique payment references.
 - Reserve history is text in the timeline only.

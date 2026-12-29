@@ -28,9 +28,9 @@ class ConcurrentPaymentTest extends ApiTestSupport {
         CompletableFuture<?>[] second = new CompletableFuture<?>[1];
 
         transaction.executeWithoutResult(first -> {
-            claims.pay(id, payment("first-" + id), 1L);
+            claims.pay(id, payment("first-" + id), adjuster.id());
             // Starts before the first commits, so it passes both the version and the amount checks.
-            second[0] = CompletableFuture.runAsync(() -> claims.pay(id, payment("second-" + id), 1L));
+            second[0] = CompletableFuture.runAsync(() -> claims.pay(id, payment("second-" + id), adjuster.id()));
             sleep();
             assertThat(second[0]).isNotDone();   // waiting for the row the first payment changed
         });

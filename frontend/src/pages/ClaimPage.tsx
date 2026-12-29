@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, type ClaimDetail } from '../api'
+import { api, ApiError, type ClaimDetail } from '../api'
 import { Documents } from '../components/Documents'
 import { ErrorNote, Loading } from '../components/Feedback'
 import { PaymentForm, ReserveForm } from '../components/Financials'
@@ -23,7 +23,16 @@ export function ClaimPage() {
 
   if (query.isPending) return <Loading />
   const claim = query.data
-  if (!claim) return <ErrorNote error={query.error} onRetry={query.refetch} />
+  // "Not found" also means "not yours": never keep showing a cached copy of it.
+  const gone = query.error instanceof ApiError && query.error.status === 404
+  if (!claim || gone) {
+    return (
+      <>
+        <Link to="/">← Caseload</Link>
+        <ErrorNote error={query.error} onRetry={query.refetch} />
+      </>
+    )
+  }
 
   return (
     <>

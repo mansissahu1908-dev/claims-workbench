@@ -4,6 +4,8 @@ A workbench for claims adjusters: caseload and exposure, claim review, status ch
 payments, documents, and messages to partner repairers. Java 17 / Spring Boot 3.5 and React /
 TypeScript.
 
+Each adjuster works only on the claims assigned to them; anyone else's is reported as not found.
+
 ## Run locally
 
 Prerequisites: **JDK 17** (`JAVA_HOME` set) and **Node.js 22.22.2+, 24.15+ or 26+**. No Maven or
@@ -63,9 +65,11 @@ Details: [requirements](docs/01-requirements.md) · [architecture](docs/02-archi
 [decision records](docs/04-decisions.md) · [AI Working Journal](AI_WORKING_JOURNAL.md)
 
 ## Known gaps, in the order I would tackle them
-1. **Authorisation.** Any signed-in adjuster can act on any claim, with no roles or authority
-   limits. Also missing: single sign-on, login rate limiting and lockout, password management, HTTPS.
-   An open tab keeps its session alive because the screens refresh themselves.
+1. **Access control beyond ownership.** An adjuster sees and changes only the claims assigned to
+   them. There are no roles, supervisors, authority limits or reassignment, so a claim cannot be
+   covered when its owner is away. Also missing: single sign-on, login rate limiting and lockout,
+   password management, HTTPS. An open tab keeps its session alive because the screens refresh
+   themselves.
 2. **PostgreSQL** with Testcontainers instead of H2.
 3. **Generated API types** from an OpenAPI description; today the TypeScript types are hand-kept.
 4. **End-to-end browser tests** and wider frontend coverage.

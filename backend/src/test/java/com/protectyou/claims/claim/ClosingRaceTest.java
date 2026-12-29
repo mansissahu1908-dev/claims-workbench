@@ -29,7 +29,7 @@ class ClosingRaceTest extends ApiTestSupport {
             jdbc.update("UPDATE claim SET status = 'CLOSED' WHERE id = ?", id);
             // Starts while the close is uncommitted, so it still sees an open claim.
             upload[0] = CompletableFuture.runAsync(() -> transaction.executeWithoutResult(tx -> {
-                assertThat(activity.context(id).closed()).isFalse();
+                assertThat(activity.context(id, adjuster.id()).closed()).isFalse();
                 activity.logActivity(id, "DOCUMENT_UPLOADED", "late.pdf", null);
             }));
             sleep();

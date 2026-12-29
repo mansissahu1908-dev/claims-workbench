@@ -1,10 +1,13 @@
 package com.protectyou.claims.support;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.protectyou.claims.common.security.AdjusterPrincipal;
+import com.protectyou.claims.support.TestData.TestAdjuster;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -13,11 +16,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** Boots the whole API on in-memory H2. Each test creates its own claim, so order does not matter. */
+/**
+ * Boots the whole API on in-memory H2. Requests are signed in as one adjuster created for the
+ * context; each test creates its own claims, so order does not matter. Real login is covered by
+ * SecurityTest.
+ */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1",
         "app.documents-dir=target/test-documents",
@@ -25,17 +32,27 @@ import org.springframework.test.web.servlet.MockMvc;
         "app.outbox.retry-delay-ms=0"
 })
 @AutoConfigureMockMvc
-@WithUserDetails("asha")
-@Import(ApiTestSupport.CsrfByDefault.class)
+@Import({TestData.class, ApiTestSupport.SignedInByDefault.class})
 public abstract class ApiTestSupport {
 
     @TestConfiguration
-    static class CsrfByDefault {
+    static class SignedInByDefault {
 
         @Bean
-        MockMvcBuilderCustomizer csrfOnEveryRequest() {
-            return builder -> builder.defaultRequest(get("/").with(csrf()));
+        TestAdjuster signedInAdjuster(TestData data) {
+            return data.adjuster();
         }
+
+        /** Every request carries the application's own principal and a CSRF token. */
+        @Bean
+        MockMvcBuilderCustomizer signedInRequests(TestAdjuster adjuster) {
+            return builder -> builder.defaultRequest(get("/").with(as(adjuster)).with(csrf()));
+        }
+    }
+
+    /** Signs a request in as this adjuster, with the application's own principal. */
+    protected static RequestPostProcessor as(TestAdjuster adjuster) {
+        return user(new AdjusterPrincipal(adjuster.id(), adjuster.name(), adjuster.username(), ""));
     }
 
     @Autowired
@@ -44,17 +61,19 @@ public abstract class ApiTestSupport {
     protected ObjectMapper json;
     @Autowired
     protected JdbcTemplate jdbc;
+    @Autowired
+    protected TestData data;
+    @Autowired
+    protected TestAdjuster adjuster;
 
-    /** Inserts a claim on the Singapore motor policy and returns its id. */
+    private Long singaporePolicy;
+
+    /** A Singapore claim assigned to the signed-in adjuster. */
     protected long newClaim(String status, String reserve) {
-        String number = "T-" + UUID.randomUUID().toString().substring(0, 12);
-        jdbc.update("""
-                INSERT INTO claim (claim_number, policy_id, assignee_id, status, priority, loss_date, reported_at,
-                    description, currency, reserve_amount, paid_amount, updated_at)
-                VALUES (?, 1, 1, ?, 'LOW', CURRENT_DATE, CURRENT_TIMESTAMP, 'Test claim', 'SGD', ?, 0,
-                    CURRENT_TIMESTAMP)
-                """, number, status, new java.math.BigDecimal(reserve));
-        return jdbc.queryForObject("SELECT id FROM claim WHERE claim_number = ?", Long.class, number);
+        if (singaporePolicy == null) {
+            singaporePolicy = data.policy("SG", "Claimant " + UUID.randomUUID());
+        }
+        return data.claim(singaporePolicy, adjuster.id(), status, "SGD", reserve);
     }
 
     protected JsonNode fetch(String url) throws Exception {

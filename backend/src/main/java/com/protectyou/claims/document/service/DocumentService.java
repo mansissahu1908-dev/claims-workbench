@@ -7,9 +7,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface DocumentService {
 
-    List<DocumentResponse> list(Long claimId);
+    List<DocumentResponse> list(Long claimId, Long actorId);
 
     DocumentResponse upload(Long claimId, MultipartFile file, String requestId, Long actorId);
 
-    Download download(Long documentId);
+    Download download(Long documentId, Long actorId);
 }

@@ -44,8 +44,8 @@ public class MessageServiceImpl implements MessageService {
     }
 
     @Override
-    public List<MessageResponse> list(Long claimId) {
-        activity.requireExists(claimId);
+    public List<MessageResponse> list(Long claimId, Long actorId) {
+        activity.requireAccess(claimId, actorId);
         return messages.findByClaimIdOrderByCreatedAtDescIdDesc(claimId).stream()
                 .map(mapper::message)
                 .toList();
@@ -56,6 +56,7 @@ public class MessageServiceImpl implements MessageService {
     @Transactional
     public MessageResponse queue(Long claimId, Long repairerId, String body, String requestId, Long actorId) {
         adjusters.require(actorId);
+        activity.requireAccess(claimId, actorId);
         RepairerMessage existing = messages.findByRequestId(requestId).orElse(null);
         if (existing != null) {
             if (!existing.getClaimId().equals(claimId) || !existing.getRepairer().getId().equals(repairerId)
@@ -64,7 +65,7 @@ public class MessageServiceImpl implements MessageService {
             }
             return mapper.message(existing);
         }
-        ClaimContext claim = activity.context(claimId);
+        ClaimContext claim = activity.context(claimId, actorId);
         Repairer repairer = repairers.findById(repairerId)
                 .orElseThrow(() -> ApiException.notFound("Repairer", repairerId));
         if (claim.closed()) {
@@ -84,6 +85,7 @@ public class MessageServiceImpl implements MessageService {
     public MessageResponse retry(Long messageId, Long actorId) {
         adjusters.require(actorId);
         RepairerMessage message = messages.findById(messageId)
+                .filter(m -> activity.canAccess(m.getClaimId(), actorId))
                 .orElseThrow(() -> ApiException.notFound("Message", messageId));
         if (message.getStatus() != RepairerMessage.Status.FAILED) {
             throw ApiException.rule("Only FAILED messages can be retried.");

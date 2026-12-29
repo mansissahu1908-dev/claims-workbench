@@ -21,28 +21,32 @@ public class ClaimActivityServiceImpl implements ClaimActivityService {
     private final ClaimRepository claims;
     private final ClaimEventRepository events;
     private final AdjusterService adjusters;
+    private final ClaimAccess access;
     private final Clock clock;
 
-    ClaimActivityServiceImpl(ClaimRepository claims, ClaimEventRepository events, AdjusterService adjusters, Clock clock) {
+    ClaimActivityServiceImpl(ClaimRepository claims, ClaimEventRepository events, AdjusterService adjusters, ClaimAccess access,
+            Clock clock) {
         this.claims = claims;
         this.events = events;
         this.adjusters = adjusters;
+        this.access = access;
         this.clock = clock;
     }
 
     @Override
-    public void requireExists(Long claimId) {
-        find(claimId);
+    public void requireAccess(Long claimId, Long adjusterId) {
+        access.require(claimId, adjusterId);
     }
 
     @Override
-    public ClaimContext context(Long claimId) {
-        Claim claim = find(claimId);
-        return new ClaimContext(claim.getStatus() == ClaimStatus.CLOSED, claim.getPolicy().getMarket());
+    public boolean canAccess(Long claimId, Long adjusterId) {
+        return access.allows(claimId, adjusterId);
     }
 
-    private Claim find(Long id) {
-        return claims.findById(id).orElseThrow(() -> ApiException.notFound("Claim", id));
+    @Override
+    public ClaimContext context(Long claimId, Long adjusterId) {
+        Claim claim = access.require(claimId, adjusterId);
+        return new ClaimContext(claim.getStatus() == ClaimStatus.CLOSED, claim.getPolicy().getMarket());
     }
 
     /** Adds a timeline entry in the caller's transaction. {@code actorId} is null for system events. */

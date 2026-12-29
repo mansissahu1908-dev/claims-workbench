@@ -37,30 +37,30 @@ public class ClaimController {
 
     @GetMapping("/claims")
     PageResponse<ClaimSummaryResponse> search(
-            @RequestParam(required = false) Long assigneeId,
             @RequestParam(required = false) ClaimStatus status,
             @RequestParam(required = false) String market,
             @RequestParam(required = false) PolicyType type,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "updatedAt,desc") String sort,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return service.search(new ClaimFilter(assigneeId, status, market, type, q), sort, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.search(user.adjusterId(), new ClaimFilter(status, market, type, q), sort, page, size);
     }
 
     @GetMapping("/claims/summary")
-    CaseloadSummaryResponse summary(@RequestParam(required = false) Long assigneeId) {
-        return service.caseload(assigneeId);
+    CaseloadSummaryResponse summary(@AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.caseload(user.adjusterId());
     }
 
     @GetMapping("/claims/{id}")
-    ClaimDetailResponse detail(@PathVariable Long id) {
-        return service.detail(id);
+    ClaimDetailResponse detail(@PathVariable Long id, @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.detail(id, user.adjusterId());
     }
 
     @GetMapping("/claims/{id}/events")
-    List<EventResponse> events(@PathVariable Long id) {
-        return service.timeline(id);
+    List<EventResponse> events(@PathVariable Long id, @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.timeline(id, user.adjusterId());
     }
 
     @PostMapping("/claims/{id}/status")

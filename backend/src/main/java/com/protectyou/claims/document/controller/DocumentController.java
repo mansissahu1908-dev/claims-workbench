@@ -33,8 +33,8 @@ public class DocumentController {
     }
 
     @GetMapping("/claims/{claimId}/documents")
-    List<DocumentResponse> list(@PathVariable Long claimId) {
-        return service.list(claimId);
+    List<DocumentResponse> list(@PathVariable Long claimId, @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.list(claimId, user.adjusterId());
     }
 
     @PostMapping("/claims/{claimId}/documents")
@@ -46,8 +46,8 @@ public class DocumentController {
     }
 
     @GetMapping("/documents/{id}/content")
-    ResponseEntity<Resource> download(@PathVariable Long id) {
-        Download download = service.download(id);
+    ResponseEntity<Resource> download(@PathVariable Long id, @AuthenticationPrincipal AdjusterPrincipal user) {
+        Download download = service.download(id, user.adjusterId());
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(download.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()

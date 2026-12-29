@@ -5,9 +5,14 @@ import com.protectyou.claims.claim.dto.ClaimContext;
 /** The claim module's surface for other modules: lookups and the shared timeline. */
 public interface ClaimActivityService {
 
-    void requireExists(Long claimId);
+    /** Fails as "not found" unless the claim exists and is assigned to this adjuster. */
+    void requireAccess(Long claimId, Long adjusterId);
 
-    ClaimContext context(Long claimId);
+    /** For resources addressed by their own id, which must report themselves as missing. */
+    boolean canAccess(Long claimId, Long adjusterId);
+
+    /** Also requires access. */
+    ClaimContext context(Long claimId, Long adjusterId);
 
     /** Adds a timeline entry in the caller's transaction. {@code actorId} is null for system events. */
     void log(Long claimId, String type, String detail, Long actorId);

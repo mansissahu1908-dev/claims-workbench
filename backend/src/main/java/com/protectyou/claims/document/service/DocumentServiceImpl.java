@@ -42,8 +42,8 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
-    public List<DocumentResponse> list(Long claimId) {
-        activity.requireExists(claimId);
+    public List<DocumentResponse> list(Long claimId, Long actorId) {
+        activity.requireAccess(claimId, actorId);
         return documents.findByClaimIdOrderByUploadedAtDescIdDesc(claimId).stream()
                 .map(mapper::response)
                 .toList();
@@ -53,7 +53,7 @@ public class DocumentServiceImpl implements DocumentService {
     @Transactional
     public DocumentResponse upload(Long claimId, MultipartFile file, String requestId, Long actorId) {
         adjusters.require(actorId);
-        activity.requireExists(claimId);
+        activity.requireAccess(claimId, actorId);
         byte[] content = bytes(file);
         String contentType = sniff(content);
         String filename = safeName(file.getOriginalFilename());
@@ -72,7 +72,7 @@ public class DocumentServiceImpl implements DocumentService {
             }
         }
 
-        if (activity.context(claimId).closed()) {
+        if (activity.context(claimId, actorId).closed()) {
             throw ApiException.rule("Documents cannot be added to a CLOSED claim.");
         }
 
@@ -85,8 +85,9 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
-    public Download download(Long documentId) {
+    public Download download(Long documentId, Long actorId) {
         ClaimDocument doc = documents.findById(documentId)
+                .filter(d -> activity.canAccess(d.getClaimId(), actorId))
                 .orElseThrow(() -> ApiException.notFound("Document", documentId));
         Resource content = storage.load(doc.getStorageKey());
         if (!content.exists()) {

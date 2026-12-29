@@ -52,17 +52,19 @@ public class ClaimServiceImpl implements ClaimService {
     private final ClaimEventRepository events;
     private final PaymentRepository payments;
     private final ClaimActivityService activity;
+    private final ClaimAccess access;
     private final AdjusterService adjusters;
     private final ClaimMapper mapper;
     private final Clock clock;
     private final Duration staleAfter;
 
     ClaimServiceImpl(ClaimRepository claims, ClaimEventRepository events, PaymentRepository payments,
-            ClaimActivityService activity, AdjusterService adjusters, ClaimMapper mapper, Clock clock, @Value("${app.stale-after-days}") long staleAfterDays) {
+            ClaimActivityService activity, ClaimAccess access, AdjusterService adjusters, ClaimMapper mapper, Clock clock, @Value("${app.stale-after-days}") long staleAfterDays) {
         this.claims = claims;
         this.events = events;
         this.payments = payments;
         this.activity = activity;
+        this.access = access;
         this.adjusters = adjusters;
         this.mapper = mapper;
         this.clock = clock;
@@ -70,32 +72,33 @@ public class ClaimServiceImpl implements ClaimService {
     }
 
     @Override
-    public PageResponse<ClaimSummaryResponse> search(ClaimFilter filter, String sort, int page, int size) {
+    public PageResponse<ClaimSummaryResponse> search(Long actorId, ClaimFilter filter, String sort, int page,
+            int size) {
         if (page < 0 || size < 1 || size > 100) {
             throw ApiException.validation("page must be 0 or more and size between 1 and 100.");
         }
-        Page<Claim> result = claims.findAll(matching(filter), PageRequest.of(page, size, toSort(sort)));
+        Page<Claim> result = claims.findAll(matching(actorId, filter), PageRequest.of(page, size, toSort(sort)));
         return new PageResponse<>(result.map(c -> mapper.summary(c, isStale(c))).getContent(), page, size,
                 result.getTotalElements(), result.getTotalPages());
     }
 
     @Override
-    public CaseloadSummaryResponse caseload(Long assigneeId) {
-        List<ExposureResponse> exposure = claims.exposure(OPEN, assigneeId).stream()
+    public CaseloadSummaryResponse caseload(Long actorId) {
+        List<ExposureResponse> exposure = claims.exposure(OPEN, actorId).stream()
                 .map(e -> new ExposureResponse(e.currency(), e.outstanding(), e.claimCount()))
                 .toList();
         long open = exposure.stream().mapToLong(ExposureResponse::claimCount).sum();
-        return new CaseloadSummaryResponse(open, claims.countStale(OPEN, staleBefore(), assigneeId), exposure);
+        return new CaseloadSummaryResponse(open, claims.countStale(OPEN, staleBefore(), actorId), exposure);
     }
 
     @Override
-    public ClaimDetailResponse detail(Long id) {
-        return toDetail(find(id));
+    public ClaimDetailResponse detail(Long id, Long actorId) {
+        return toDetail(access.require(id, actorId));
     }
 
     @Override
-    public List<EventResponse> timeline(Long id) {
-        activity.requireExists(id);
+    public List<EventResponse> timeline(Long id, Long actorId) {
+        access.require(id, actorId);
         return events.findByClaimIdOrderByOccurredAtDescIdDesc(id).stream()
                 .map(mapper::event)
                 .toList();
@@ -105,7 +108,7 @@ public class ClaimServiceImpl implements ClaimService {
     @Transactional
     public ClaimDetailResponse changeStatus(Long id, StatusChangeRequest change, Long actorId) {
         adjusters.require(actorId);
-        Claim claim = loadForUpdate(id, change.expectedVersion());
+        Claim claim = loadForUpdate(id, change.expectedVersion(), actorId);
         ClaimStatus from = claim.getStatus();
         claim.transitionTo(change.toStatus(), change.reason(), clock.instant());
         String reason = change.reason() == null || change.reason().isBlank() ? "" : ": " + change.reason().strip();
@@ -117,7 +120,7 @@ public class ClaimServiceImpl implements ClaimService {
     @Transactional
     public ClaimDetailResponse changeReserve(Long id, ReserveChangeRequest change, Long actorId) {
         adjusters.require(actorId);
-        Claim claim = loadForUpdate(id, change.expectedVersion());
+        Claim claim = loadForUpdate(id, change.expectedVersion(), actorId);
         String previous = claim.getReserveAmount().toPlainString();
         claim.changeReserve(change.amount(), clock.instant());
         activity.log(id, "RESERVE_CHANGED", claim.getCurrency() + " " + previous + " → "
@@ -129,6 +132,8 @@ public class ClaimServiceImpl implements ClaimService {
     @Transactional
     public ClaimDetailResponse pay(Long id, PaymentRequest request, Long actorId) {
         adjusters.require(actorId);
+        // Ownership first, so nothing below can reveal anything about another adjuster's claim.
+        access.require(id, actorId);
         // A retry carries the old version, so look for the earlier success before checking it.
         Payment existing = payments.findByRequestId(request.requestId()).orElse(null);
         if (existing != null) {
@@ -136,9 +141,9 @@ public class ClaimServiceImpl implements ClaimService {
                     || !existing.getReference().equals(request.reference().strip())) {
                 throw ApiException.duplicateRequest();
             }
-            return detail(id);
+            return detail(id, actorId);
         }
-        Claim claim = loadForUpdate(id, request.expectedVersion());
+        Claim claim = loadForUpdate(id, request.expectedVersion(), actorId);
         claim.pay(request.amount(), clock.instant());
         payments.save(new Payment(id, request.amount(), request.reference().strip(), request.requestId(),
                 clock.instant()));
@@ -147,16 +152,12 @@ public class ClaimServiceImpl implements ClaimService {
         return flushed(claim);
     }
 
-    private Claim loadForUpdate(Long id, long expectedVersion) {
-        Claim claim = find(id);
+    private Claim loadForUpdate(Long id, long expectedVersion, Long actorId) {
+        Claim claim = access.require(id, actorId);
         if (claim.getVersion() != expectedVersion) {
             throw ApiException.staleClaim();
         }
         return claim;
-    }
-
-    private Claim find(Long id) {
-        return claims.findById(id).orElseThrow(() -> ApiException.notFound("Claim", id));
     }
 
     private ClaimDetailResponse toDetail(Claim claim) {
@@ -188,12 +189,10 @@ public class ClaimServiceImpl implements ClaimService {
         return Sort.by(direction, property).and(Sort.by("id"));
     }
 
-    private static Specification<Claim> matching(ClaimFilter f) {
+    private static Specification<Claim> matching(Long adjusterId, ClaimFilter f) {
         return (root, query, cb) -> {
             List<Predicate> where = new ArrayList<>();
-            if (f.assigneeId() != null) {
-                where.add(cb.equal(root.get("assignee").get("id"), f.assigneeId()));
-            }
+            where.add(cb.equal(root.get("assignee").get("id"), adjusterId));
             if (f.status() != null) {
                 where.add(cb.equal(root.get("status"), f.status()));
             }

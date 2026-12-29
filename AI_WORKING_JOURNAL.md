@@ -73,7 +73,7 @@ The implementation baseline was recorded in:
 
 The initial baseline was Java 17 and Spring Boot 3.5, React with TypeScript and Vite, a modular monolith, H2 with Flyway, optimistic locking, a transactional outbox and local filesystem document storage. It had no authentication; session-based authentication and CSRF protection were added later (entry 16).
 
-Formal candidate approval of the architectural decisions is still pending (entry 20).
+Formal candidate approval of the architectural decisions is still pending (entry 22).
 
 ## 8. Implementation: backend domain and API
 
@@ -279,13 +279,80 @@ A clean build matters after moving classes. Earlier, backend tests had failed be
 classes from the old `domain` packages were still in `target` after the rename to `entity`, so
 Hibernate found two entities named `Adjuster`.
 
-## 20. Final candidate review and overrides
+## 20. Candidate-directed testing improvements
 
-### 20.1 Review of the initial design
+### Gap tests
+
+The candidate proposed eight further cases, listed what the suite already covered, and said not to
+repeat it. The AI inspected the code first. Flyway on an empty database was already exercised by
+every Spring test, so nothing was added for it. Tests were added for overlapping payments, rollback
+after partial writes, both sides of the 10 MB limit (on a real server, because MockMvc skips the
+container that enforces it), the generated storage key and redelivery of a sent message.
+
+To check that the new tests could fail, the AI broke each protection in a scratch copy.
+
+**AI-written test defect.** The first rollback test passed for the wrong reason. It called
+`callRealMethod()` on a repository interface, which threw a `MockitoException` before anything was
+flushed or checked. The request still returned 500, so the test stayed green. The broken-protection
+check led the AI to this. The test now flushes for real and records what was written before
+confirming that it is gone.
+
+### Coverage
+
+The candidate asked what coverage should be. The brief sets no figure. JaCoCo, run from the command
+line, showed which rules were tested in one direction only, and the candidate asked for those tests.
+At 56 tests it measured about 93% of lines and 75% of branches, and 93% of branches in the claim
+entity package. It was not measured again after later tests.
+
+### Test setup without fixed identities
+
+The candidate asked to remove the hardcoded user and database IDs. `TestData` now creates the rows a
+test needs and returns their IDs. Ordinary API tests sign in with the application's own principal;
+security and upload tests still use the real login. With the seed data removed from a scratch copy,
+only the test of the seeded demo password failed.
+
+### Code review of the new setup
+
+The candidate ran `/code-review` on the uncommitted tests. It found defects in AI-written test code:
+
+- The caseload test stayed green if sorting was ignored, because the default order already matched.
+  The AI had described the test as checking exact results.
+- Search no longer checked partial matching.
+- No test signed in as a seeded adjuster.
+- The upload test created a new user for every method.
+
+The candidate asked for all four to be fixed, and for small tests of paging, malformed IDs, payment
+amounts and the session ID change at login. A clean build then ran 62 backend tests with no
+failures. With sorting disabled in a scratch copy, the caseload test now fails.
+
+### Still open
+
+At this point any signed-in adjuster could read and change any claim. The AI suggested letting
+everyone view but only the assigned adjuster change a claim. The candidate chose a stricter rule
+(entry 21).
+
+## 21. Candidate-specified claim ownership authorisation
+
+The candidate wrote the policy and overrode the AI's suggestion: an adjuster may read and change
+only the claims assigned to them, others are reported as not found, and no roles are introduced. The
+"Everyone" option was to be removed or refused.
+
+The AI implemented one ownership check used by the claim, document and message services, removed
+the client-supplied `assigneeId` filter and the "Everyone" option, and added ownership tests. It
+also stopped the claim page showing a cached copy after a "not found".
+
+A clean build ran 70 backend tests with no failures, and the 23 frontend tests and build passed.
+With the ownership check or the list filter disabled in a scratch copy, the new tests failed. Live
+requests as two seeded adjusters against a throwaway server behaved as expected. The screens have
+not been checked in a browser since this change.
+
+## 22. Final candidate review and overrides
+
+### 22.1 Review of the initial design
 
 I understood and reviewed the initial design recommendations rather than treating them as decisions that should be accepted automatically. These included the modular-monolith architecture, H2 with Flyway, optimistic locking, request-level idempotency, transactional outbox messaging and local document storage. I considered how the proposals addressed the assessment workflow, data consistency and the limited time available for implementation. The initial implementation proceeded using the proposed direction, and I carried out a deeper review of the working implementation and its design during the later review and improvement steps recorded above.
 
-### 20.2 Architectural decisions I approved
+### 22.2 Architectural decisions I approved
 
 I approved the following decisions for the reasons described here:
 
@@ -295,7 +362,7 @@ I approved the following decisions for the reasons described here:
 - **H2 with Flyway:** H2 file storage made the application easier to run locally for the assessment without requiring a separately installed database. Flyway still provides controlled, repeatable schema and demo-data migrations. PostgreSQL remains a sensible next step for production-oriented validation.
 - **Spring Security authentication:** Although authentication was not required by the brief, I chose to add session-based authentication because claims contain claimant and financial information and changes should be attributable to an authenticated adjuster. Deriving the actor from the session is safer than trusting an adjuster ID supplied by the client. Role-based authorisation was left outside the implementation scope.
 
-### 20.3 Changes I directed rather than accepting the initial implementation unchanged
+### 22.3 Changes I directed rather than accepting the initial implementation unchanged
 
 I asked for several improvements after reviewing the implementation and its structure:
 
@@ -307,7 +374,7 @@ I asked for several improvements after reviewing the implementation and its stru
 
 These were candidate-directed changes to the initial implementation. They are not recorded as wholesale rejection of the original architecture; they strengthened its structure, safety and operational behaviour.
 
-### 20.4 Defects and risks I reviewed with AI assistance
+### 22.4 Defects and risks I reviewed with AI assistance
 
 Claude helped investigate and implement fixes for the following issues. My contribution was to review the findings, question the observed behaviour and verify the resulting changes through tests; I am not claiming that I independently discovered or implemented every defect and fix.
 
@@ -320,10 +387,10 @@ Claude helped investigate and implement fixes for the following issues. My contr
 
 The review also considered related claim-closing races and UI inconsistencies recorded in entry 18, including attempts to add documents or messages while a claim was being closed and a reserve form being displayed when the server would reject the change. I approved addressing the gaps identified by that review.
 
-### 20.5 What this review demonstrates about my use of AI
+### 22.5 What this review demonstrates about my use of AI
 
 I used Claude as an implementation and investigation assistant, not as a substitute for engineering review. I supplied the technology direction and later specific structural, reliability, security and review requests. When issues appeared, I asked for the behaviour and findings to be examined, reviewed the proposed changes and used tests to check the resulting implementation. The review process also exposed issues that an earlier AI review had missed, which reinforced the need to validate generated code against the requirements and actual application behaviour.
 
-### 20.6 Remaining reflection
+### 22.6 Remaining reflection
 
 I still need to add my personal reflection on the three most important lessons from this process and prioritise what I would improve with more implementation time. These should be completed in my own words before submission. The known gaps and possible next steps are documented elsewhere in the project and should be prioritised based on security, production readiness and the assessment's scope.

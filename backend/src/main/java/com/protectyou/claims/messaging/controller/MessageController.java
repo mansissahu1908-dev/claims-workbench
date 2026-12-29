@@ -34,8 +34,8 @@ public class MessageController {
     }
 
     @GetMapping("/claims/{claimId}/messages")
-    List<MessageResponse> list(@PathVariable Long claimId) {
-        return service.list(claimId);
+    List<MessageResponse> list(@PathVariable Long claimId, @AuthenticationPrincipal AdjusterPrincipal user) {
+        return service.list(claimId, user.adjusterId());
     }
 
     @PostMapping("/claims/{claimId}/messages")

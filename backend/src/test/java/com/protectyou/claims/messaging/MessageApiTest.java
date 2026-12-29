@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.protectyou.claims.messaging.service.OutboxDispatcher;
 import com.protectyou.claims.support.ApiTestSupport;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -17,12 +18,19 @@ class MessageApiTest extends ApiTestSupport {
     @Autowired
     private OutboxDispatcher dispatcher;
 
+    private long local;   // a reachable repairer in the claim's market
+
+    @BeforeEach
+    void createRepairer() {
+        local = data.repairer("SG", "partner.example");
+    }
+
     @Test
     void messageIsAcceptedThenDelivered() throws Exception {
         long id = newClaim("UNDER_REVIEW", "0");
 
-        queue(id, 1, "ok-" + id);
-        queue(id, 1, "ok-" + id);
+        queue(id, local, "ok-" + id);
+        queue(id, local, "ok-" + id);
         assertThat(fetch("/api/v1/claims/" + id + "/messages")).hasSize(1);
 
         dispatcher.dispatch();
@@ -33,7 +41,7 @@ class MessageApiTest extends ApiTestSupport {
     @Test
     void unreachableRepairerEndsInFailedAndCanBeRetried() throws Exception {
         long id = newClaim("UNDER_REVIEW", "0");
-        queue(id, 2, "fail-" + id);
+        queue(id, data.repairer("SG", "unreliable.example"), "fail-" + id);
 
         for (int attempt = 0; attempt < 3; attempt++) {
             dispatcher.dispatch();
@@ -50,7 +58,7 @@ class MessageApiTest extends ApiTestSupport {
     @Test
     void deliveredMessageIsNeverSentAgain() throws Exception {
         long id = newClaim("UNDER_REVIEW", "0");
-        queue(id, 1, "once-" + id);
+        queue(id, local, "once-" + id);
         dispatcher.dispatch();
         long messageId = fetch("/api/v1/claims/" + id + "/messages").get(0).get("id").asLong();
 
@@ -58,7 +66,7 @@ class MessageApiTest extends ApiTestSupport {
         dispatcher.dispatch();
         mvc.perform(post("/api/v1/messages/{m}/retry", messageId))
                 .andExpect(status().isUnprocessableEntity());
-        queue(id, 1, "once-" + id);
+        queue(id, local, "once-" + id);
         dispatcher.dispatch();
 
         var messages = fetch("/api/v1/claims/" + id + "/messages");
@@ -71,7 +79,7 @@ class MessageApiTest extends ApiTestSupport {
     void repairerFromAnotherMarketIsRefused() throws Exception {
         long id = newClaim("UNDER_REVIEW", "0");   // a Singapore claim
 
-        send(id, 3, "Please quote", "market-" + id)   // repairer 3 is in Hong Kong
+        send(id, data.repairer("HK", "partner.example"), "Please quote", "market-" + id)
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("RULE_VIOLATION"));
         assertThat(fetch("/api/v1/claims/" + id + "/messages")).isEmpty();
@@ -81,7 +89,7 @@ class MessageApiTest extends ApiTestSupport {
     void closedClaimRefusesNewMessages() throws Exception {
         long id = newClaim("CLOSED", "0");
 
-        send(id, 1, "Please quote", "closed-" + id)
+        send(id, local, "Please quote", "closed-" + id)
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("RULE_VIOLATION"));
         assertThat(fetch("/api/v1/claims/" + id + "/messages")).isEmpty();
@@ -90,19 +98,19 @@ class MessageApiTest extends ApiTestSupport {
     @Test
     void reusedRequestIdWithAnotherMessageIsRefused() throws Exception {
         long id = newClaim("UNDER_REVIEW", "0");
-        queue(id, 1, "reuse-" + id);
+        queue(id, local, "reuse-" + id);
 
-        send(id, 1, "A different request", "reuse-" + id)
+        send(id, local, "A different request", "reuse-" + id)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DUPLICATE_REQUEST"));
         assertThat(fetch("/api/v1/claims/" + id + "/messages")).hasSize(1);
     }
 
-    private void queue(long claimId, int repairerId, String requestId) throws Exception {
+    private void queue(long claimId, long repairerId, String requestId) throws Exception {
         send(claimId, repairerId, "Please quote", requestId).andExpect(status().isAccepted());
     }
 
-    private ResultActions send(long claimId, int repairerId, String body, String requestId) throws Exception {
+    private ResultActions send(long claimId, long repairerId, String body, String requestId) throws Exception {
         return mvc.perform(post("/api/v1/claims/{id}/messages", claimId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""

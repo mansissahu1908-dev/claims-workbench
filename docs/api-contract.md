@@ -5,6 +5,10 @@ Base path `/api/v1`. JSON unless noted.
 **Authentication:** session cookie. Every endpoint except login needs a signed-in adjuster. Writes
 must send header `X-XSRF-TOKEN` with the value of the `XSRF-TOKEN` cookie. The actor is always the
 signed-in adjuster.
+
+**Authorisation:** an adjuster can reach only claims assigned to them, including their timeline,
+documents and messages. Anything belonging to another adjuster returns 404 `NOT_FOUND`, exactly like
+a claim, document or message that does not exist. Lists and totals cover the adjuster's own claims.
 The contract is shaped around adjuster screens, not database tables.
 
 | Method and path | Purpose |
@@ -12,8 +16,8 @@ The contract is shaped around adjuster screens, not database tables.
 | `POST /auth/login` | Form fields `username`, `password` → 204 |
 | `POST /auth/logout` | End the session → 204 |
 | `GET /auth/me` | The signed-in adjuster |
-| `GET /claims?assigneeId&status&market&type&q&sort&page&size` | Caseload |
-| `GET /claims/summary?assigneeId` | Counts and exposure per currency |
+| `GET /claims?status&market&type&q&sort&page&size` | Caseload |
+| `GET /claims/summary` | Counts and exposure per currency |
 | `GET /claims/{id}` | Full claim view |
 | `POST /claims/{id}/status` | `{toStatus, reason?, expectedVersion}` |
 | `PUT /claims/{id}/reserve` | `{amount, reason, expectedVersion}` |

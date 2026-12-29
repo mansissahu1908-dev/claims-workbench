@@ -13,13 +13,15 @@ import java.util.List;
 
 public interface ClaimService {
 
-    PageResponse<ClaimSummaryResponse> search(ClaimFilter filter, String sort, int page, int size);
+    /* Every method is limited to claims assigned to {@code actorId}; see ClaimAccess. */
 
-    CaseloadSummaryResponse caseload(Long assigneeId);
+    PageResponse<ClaimSummaryResponse> search(Long actorId, ClaimFilter filter, String sort, int page, int size);
 
-    ClaimDetailResponse detail(Long id);
+    CaseloadSummaryResponse caseload(Long actorId);
 
-    List<EventResponse> timeline(Long id);
+    ClaimDetailResponse detail(Long id, Long actorId);
+
+    List<EventResponse> timeline(Long id, Long actorId);
 
     ClaimDetailResponse changeStatus(Long id, StatusChangeRequest change, Long actorId);
 

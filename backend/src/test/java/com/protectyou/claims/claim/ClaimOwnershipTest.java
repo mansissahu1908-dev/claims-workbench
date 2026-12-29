@@ -139,7 +139,8 @@ class ClaimOwnershipTest extends ApiTestSupport {
         for (int page = 0; page < 2; page++) {
             mvc.perform(get("/api/v1/claims").with(as(owner)).param("q", marker).param("status", "APPROVED")
                             .param("market", "SG").param("type", "MOTOR").param("size", "1")
-                            .param("page", "" + page).param("assigneeId", "" + other.id()))
+                            .param("page", "" + page).param("assigneeId", "" + other.id())
+                            .param("sort", "outstanding,desc"))   // newest-first would tie on equal timestamps
                     .andExpect(jsonPath("$.totalItems").value(2))
                     .andExpect(jsonPath("$.items.length()").value(1))
                     .andExpect(jsonPath("$.items[0].outstanding").value(page == 0 ? 100.0 : 20.0));

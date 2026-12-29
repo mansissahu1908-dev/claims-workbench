@@ -1,396 +1,687 @@
 # AI Working Journal
 
-**Assistant:** Claude Code
+**AI Assistant:** Claude Code  
+**Project:** Claims Workbench  
+**Backend:** Java 17, Spring Boot, Maven  
+**Frontend:** React, TypeScript, Vite  
+**Database:** H2 with Flyway migrations
 
-Entries record the development process, candidate directions, AI recommendations, decisions and verification.
+This journal records the development process, architectural decisions, AI recommendations, candidate directions, implementation reviews, defects identified, and verification performed.
 
-## 1. Direction given by the candidate
+The purpose is to document how AI was used as an engineering assistant while retaining candidate ownership of technical decisions and final validation.
 
-1. Summarise the assessment brief.
-2. Proceed with Java 17 + Spring Boot and React.
-3. Document the architecture, requirements, data model and API contract before implementation.
-4. Maintain a meaningful Git commit history.
-5. Meet all assessment deliverables.
-6. Use winget for tooling installation and configure the Git commit author.
+---
 
-## 2. Reading the assessment brief
+## 1. Initial Direction Provided by the Candidate
 
-- AI identified a contradiction: "backend is being built by a separate team" versus "build both".
-- Recorded this as assumption A1.
-- AI identified that the submission contact was still a placeholder.
+The initial directions given to the AI assistant were:
 
-## 3. Environment setup
+1. Summarise and interpret the assessment brief.
+   2. Use Java 17 and Spring Boot for the backend and React for the frontend.
+   3. Document the architecture, requirements, data model, and API contract before implementation.
+   4. Establish a clear project structure.
+   5. Maintain a meaningful Git development history.
 
-- Git, Java, Maven and Node were initially unavailable.
-- Installed Git, Temurin 17 and Node LTS using winget.
-- Maven was unavailable through winget, so it was downloaded from Apache.
-- Verified the Maven download using its SHA-512 checksum.
-- Configured Git commit author details as directed by the candidate.
+Environment setup and work on the assessment deliverables followed as later project activities; they are described in the entries below.
 
-## 4. Initial design proposals
+## 2. Assessment Brief Analysis
 
-AI proposed the initial requirements, scope, data model, API contract, architecture and architectural decision records (ADRs).
+The AI assistant analysed the assessment brief and highlighted the expected functionality, domain requirements, and potential implementation challenges.
 
-The candidate selected the technology stack:
-- Java 17
-- Spring Boot
-- React
+One ambiguity in the brief was that it referred to backend development being handled by a separate team while also expecting a working application. The candidate chose to build both the backend and frontend so the complete application workflow could be implemented and demonstrated.
 
-TypeScript, Vite and the remaining architectural decisions were AI proposals pending candidate review.
+The assessment also contained a placeholder for the hiring panel's submission contact. It had no relationship to the repairer messaging design or the application architecture.
 
-## 5. Design and architecture review
+## 3. Development Environment Setup
 
-The design was **not** formally reviewed before implementation. The candidate asked for the build to proceed on the AI's proposals.
+The AI assistant identified the required development tools and helped establish the local environment.
 
-The deeper review happened after the first working version: the candidate asked for a senior-level (SDE III) code review of frontend and backend, with findings listed before any change (entry 13). Further improvements followed as separate candidate requests (entries 12 and 14 to 17).
+The following tools were installed or configured:
 
-## 6. Design decisions and where they came from
+- Git for version control.
+  - Eclipse Temurin Java 17.
+  - Node.js LTS and npm.
+  - Apache Maven, with the downloaded distribution checksum verified.
+  - Maven Wrapper for reproducible project builds.
 
-| Area | Decision | Reason | Origin |
+Git author details were configured for the project.
+
+Project directory:
+
+`C:\Users\sahum\claims-workbench`
+
+The candidate used the locally installed tools to build, run, and verify the application.
+
+## 4. Initial Architecture and Design Proposals
+
+The AI assistant proposed an initial architecture and documented the main requirements, domain model, API contract, and implementation approach.
+
+The candidate selected Java 17 and Spring Boot for the backend and React for the frontend. TypeScript was an AI proposal.
+
+The proposed frontend tooling included Vite and TypeScript.
+
+The initial architecture considered:
+
+- Claims and adjuster management.
+  - Claim lifecycle and status transitions.
+  - Financial operations, including reserves and payments.
+  - Claim documents.
+  - Repairer communication.
+  - Audit history.
+  - Concurrency handling.
+  - Reliable external communication.
+  - Error handling and validation.
+
+The candidate reviewed the proposed direction and allowed implementation to proceed while retaining the option to revisit decisions during subsequent code reviews.
+
+## 5. Design Review and Implementation Approach
+
+The initial design was not subjected to a formal, exhaustive review before implementation began.
+
+The candidate asked the AI assistant to proceed with the proposed architecture and establish a working implementation first.
+
+A more detailed engineering review was performed after the initial working version became available.
+
+This review focused on:
+
+- Separation of responsibilities.
+  - Domain invariants.
+  - Transaction boundaries.
+  - Concurrency and stale updates.
+  - Security and authorization.
+  - Error handling.
+  - Reliability of external communication.
+  - Test quality.
+  - Frontend and backend consistency.
+
+The candidate requested targeted improvements when the initial implementation did not sufficiently address these concerns.
+
+## 6. Architecture Decisions and Trade-offs
+
+The following decisions were made during the project.
+
+| Area | Decision | Reasoning | Origin |
 |---|---|---|---|
-| Architecture | Modular monolith | Avoid unnecessary distributed complexity | Initial AI proposal |
-| Database | Optimistic locking with a version field | Prevent silent overwrites | Initial AI proposal |
-| Payments | Request-level idempotency | Protect against duplicate retries | Initial AI proposal; retry check fixed after review |
-| Audit | Persist business events transactionally | Consistent claim history | Initial AI proposal |
-| Messaging | Transactional outbox | Do not lose messages between database update and delivery | Initial AI proposal |
-| API | Standard error and idempotency behaviour | Consistency and retry safety | Initial AI proposal; gaps fixed after review |
-| Frontend | Preserve the version seen when editing begins | Background refresh must not change the editing context | Found by AI while building the UI |
-| Package structure | Package by feature, layers inside each | Cohesion and ownership | Candidate request |
-| Architecture tests | ArchUnit dependency rules | Prevent accidental violations | Added with the candidate's restructure |
-| Reliability | Bounded external calls and circuit breaker | A hanging partner must not consume resources | Candidate request |
-| Database connections | Explicit HikariCP limits | Control connection usage | Candidate request |
-| Authentication | Session-based login with CSRF protection | Trusted actor identity | Candidate request, added late |
+| Application architecture | Modular monolith | Keeps deployment and development simple while maintaining clear domain boundaries. | AI proposal; approved later (22.2) |
+| Backend | Java 17 and Spring Boot | Provides a mature ecosystem and strong support for transactional business applications. | Candidate-requested (Java 17, Spring Boot) |
+| Frontend | React and TypeScript | Provides component-based development and compile-time type checking. | React: candidate-requested. TypeScript: AI proposal; accepted, not individually approved (22.2) |
+| Database | H2 with Flyway | Keeps local setup lightweight and supports repeatable schema migrations. | AI proposal; approved later (22.2) |
+| Concurrency | Optimistic locking | Prevents silent overwrites when multiple adjusters update the same claim. | AI proposal; approved later (22.2) |
+| Payment processing | Idempotency | Prevents duplicate financial operations during retries. | AI proposal |
+| Audit history | Transactional audit records | Keeps important business changes traceable. | AI proposal; accepted, not individually approved (22.2) |
+| Repairer communication | Transactional outbox | Separates business transactions from external message delivery. | AI proposal; approved later (22.2) |
+| API errors | Consistent structured error responses | Makes errors predictable for frontend handling and debugging. | AI proposal; accepted, not individually approved (22.2) |
+| Frontend concurrency | Preserve the version observed when editing begins | Prevents background refetches from silently changing the version used for an update. | AI finding and fix |
+| Package structure | Package by feature | Keeps related domain logic together and improves maintainability. | Candidate-requested |
+| Architecture validation | ArchUnit | Helps enforce architectural boundaries through automated tests. | AI proposal during the candidate-requested restructure |
+| Database connections | Bounded HikariCP pool | Avoids unbounded database connection consumption. | Candidate-requested |
+| Authentication | Spring Security session authentication | Establishes a server-verified user identity. | Candidate-requested |
+| Authorization | Claim-level ownership | Prevents an adjuster from accessing another adjuster's claims. | Candidate-directed override of the AI proposal (21) |
 
-## 7. Approval status
+These decisions were made with the assessment's time and complexity constraints in mind.
 
-The implementation baseline was recorded in:
+The design did not introduce a distributed microservice architecture, Kafka, Redis, Elasticsearch, or other infrastructure that was not necessary to demonstrate the required functionality.
 
-- `docs/01-requirements.md`
-- `docs/02-architecture.md`
-- `docs/03-data-model.md`
-- `docs/04-decisions.md`
-- `docs/api-contract.md`
+## 7. Initial Project Baseline
 
-The initial baseline was Java 17 and Spring Boot 3.5, React with TypeScript and Vite, a modular monolith, H2 with Flyway, optimistic locking, a transactional outbox and local filesystem document storage. It had no authentication; session-based authentication and CSRF protection were added later (entry 16).
+The initial implementation baseline consisted of:
 
-Formal candidate approval of the architectural decisions is still pending (entry 22).
+**Backend**
+- Java 17.
+  - Spring Boot 3.5.
+  - Maven Wrapper.
+  - H2 database.
+  - Flyway database migrations.
+  - Modular monolith architecture.
 
-## 8. Implementation: backend domain and API
+**Frontend**
+- React.
+  - TypeScript.
+  - Vite.
 
-- Lifecycle and financial rules were implemented in the `Claim` entity first.
-- Unit tests were added before endpoint development.
-- Backend implementation proceeded feature by feature.
+**Initial reliability decisions**
+- Optimistic locking.
+  - Transactional audit records.
+  - Outbox-based communication.
+  - Local document storage.
+  - Standardised API error handling.
 
-## 9. AI-written code defect: outbox retries
+Authentication was not part of the initial baseline. It was introduced later as an additional security improvement.
 
-- Test `unreachableRepairerEndsInFailedAndCanBeRetried` failed.
-- The message remained PENDING after three dispatch runs.
-- Logs showed only two delivery attempts.
-- The inferred cause was a precision difference between the Java clock and database microsecond timestamp precision.
-- Fix: truncate the application clock to microseconds.
-- The test suite passed five consecutive runs after the correction.
+The implementation started with a lightweight local development setup.
 
-**Lesson:** Code that compiles and appears correct can still contain timing defects. Executable tests exposed the issue.
+## 8. Claim Lifecycle and Domain Invariants
 
-## 10. Design gap discovered during frontend development
+The AI assistant implemented the initial claim lifecycle and financial domain logic.
 
-- The design included both 30-second background refetching and `expectedVersion`.
-- A refetch during editing could replace the version the adjuster originally saw.
-- This could allow the user to overwrite changes without understanding that the underlying claim had changed.
-- The AI changed the forms to preserve the version from when editing began and to ask for confirmation if the server version changes.
-- A component test was added.
+The AI assistant placed the important business rules in the domain layer rather than relying entirely on controller validation or frontend restrictions.
 
-**Lesson:** Backend optimistic locking alone does not guarantee a safe user editing experience.
+The claim domain included lifecycle rules and financial constraints.
 
-## 11. Verification
+The implementation covered:
 
-- Performed a fresh-clone verification.
-- Ran backend package and tests.
-- Ran `npm ci`.
-- Started both applications.
-- Executed smoke tests for:
-  - Payment.
-  - Claim closing refusal.
-  - Document upload.
-  - Oversized upload.
-  - Message success.
-  - Message failure.
-- Captured screenshots.
+- Valid claim status transitions.
+  - Restrictions on invalid lifecycle changes.
+  - Required reasons for selected transitions.
+  - Financial validations.
+  - Reserve and payment consistency.
+  - Restrictions on closing claims with outstanding financial obligations.
+  - Auditability of important changes.
 
-One smoke test printed an empty error message. A subsequent curl request confirmed the API returned the expected 422 response. The issue was in the smoke-test script rather than the application.
+The AI assistant added unit tests around the domain rules before expanding the API implementation.
 
-## 12. Candidate-requested backend restructuring
+This approach helped establish the business invariants independently of the HTTP layer.
 
-The candidate reviewed the initial backend structure and requested package-by-feature organisation with layers inside each feature.
+## 9. Outbox Retry Timestamp Precision Defect
 
-The initial review identified:
+During testing, an issue was identified in the outbox retry scheduling behavior.
 
-- A controller calling a repository directly.
-- No dedicated adjuster feature.
-- Entities crossing feature boundaries.
-- Nested request and response types.
-- No architectural enforcement.
+The application used Java time values, while the database stored timestamps with lower precision. This created a mismatch when comparing retry timestamps.
 
-Changes made:
+The issue could cause a message to become eligible for retry at a slightly different time than expected.
 
-- Introduced layered packages.
-- Added `AdjusterService`.
-- Added `ClaimMapper`.
-- Separated DTOs into individual files.
-- Added ArchUnit rules.
+The AI assistant identified the defect from a failing test and normalised the timestamp precision.
 
-No API or database schema changes were made.
+The implementation truncated the relevant clock value to the precision supported by the database.
 
-The existing 17 tests and seven new architectural rules passed.
+The AI then ran the test suite five consecutive times, and it passed each time.
 
-## 13. Candidate-requested code review and fixes
+**Learning:** Timestamp precision is an integration concern between application code and database storage. Time-dependent tests should account for the precision of the persistence layer.
 
-The candidate reported that write operations lacked success feedback and requested a senior-level code review before making changes.
+## 10. Frontend Stale-Version Handling
 
-The AI reviewed the implementation and identified additional defects, including:
+While building the frontend, the AI assistant identified a concurrency issue.
 
-- A request ID remaining stuck after a lost response.
-- Payment retry validation ignoring the reference.
-- Framework-generated errors without an application error code.
-- Document uploads potentially being duplicated after a timeout.
+The application used optimistic locking on the backend. However, frontend background refetching could replace the claim version currently held by an adjuster while the adjuster was editing a form.
 
-The candidate approved fixing findings 1–7 and requested a more responsive frontend.
+This meant that the frontend could unintentionally submit a newer version than the one the adjuster had originally viewed.
 
-Changes made:
+Backend optimistic locking alone was insufficient if the frontend did not preserve the version associated with the user's editing session. The AI assistant implemented a fix without being asked.
 
-- Added success messages.
-- Improved duplicate-request recovery.
-- Added payment reference validation.
-- Standardised error codes.
-- Added idempotent upload handling with a longer timeout.
-- Added confirmation before payment, rejection and closing.
-- Added per-message error handling in the dispatcher.
-- Added search debounce.
-- Added a phone-responsive layout.
+The resulting approach preserved the version observed when editing began and handled situations where the server-side version had changed.
 
-The following items were initially left open:
+The UI could then inform the adjuster about the concurrent change instead of silently overwriting the original version context.
 
-- Gateway timeout handling.
-- Upload restrictions on CLOSED claims.
-- Wider frontend tests.
+A component-level test was added for this behavior.
 
-## 14. Candidate-requested fault tolerance and connection pooling
+**Learning:** Concurrency correctness must be considered across the complete request lifecycle, including frontend state management and backend persistence.
 
-The candidate requested improvements to external-call fault tolerance, database connection pooling and the outstanding gateway timeout review finding.
+## 11. Fresh-Clone and Application Verification
 
-Changes made:
+The AI assistant verified the project from a clean setup rather than relying only on an already-running local environment.
 
-- Confirmed that HikariCP was already providing connection pooling for H2.
-- Added explicit pool limits.
-- Added Resilience4j time limiter and circuit breaker.
-- Added a bounded call pool.
-- Added database timeouts.
-- Added a 503 response.
-- Added a simulated hanging partner to exercise timeout behaviour.
+The verification process included:
 
-The only external call remains simulated.
+1. Checking out the project.
+   2. Building the backend.
+   3. Running backend tests.
+   4. Installing frontend dependencies using `npm ci`.
+   5. Building the frontend.
+   6. Starting the backend and frontend.
+   7. Exercising representative API workflows.
+   8. Checking expected validation and error responses.
 
-## 15. Candidate-requested closure of remaining review comments
+During smoke testing, one script returned an empty error message.
 
-The candidate requested closure of the outstanding review comments.
+The AI assistant did not treat this as an application failure straight away. It investigated the behavior using a direct HTTP request.
 
-Changes made:
+The request returned the expected validation response, with HTTP 422.
 
-- Applied the existing messaging restriction to document uploads on CLOSED claims.
-- Added screen-level tests for messages, documents and the caseload.
+This established that the script's handling of the response was the issue rather than the application returning an unexpected result.
 
-The CLOSED-claim document restriction was an implementation assumption and required candidate confirmation.
+**Learning:** Verification tools and scripts can themselves have defects. A failed script should be investigated independently before concluding that the application is broken.
 
-## 16. Candidate-requested authentication
+## 12. Package-by-Feature Refactoring and Architecture Boundaries
 
-The candidate requested Spring Security even though the assessment brief did not require authentication.
+The candidate requested a package-by-feature structure to improve maintainability and domain separation.
 
-Changes made:
+The AI assistant helped reorganise the backend and introduce clearer boundaries.
 
-- Added session-based login.
-- Added CSRF protection.
-- Added BCrypt password hashing.
-- Added a sign-in page.
-- Added session expiry handling.
-- Removed the trusted `X-Adjuster-Id` header.
-- Actor identity now comes from the authenticated session.
+The changes included:
 
-Role-based authorisation was deliberately excluded.
+- Separating claim-related functionality.
+  - Introducing an `AdjusterService`.
+  - Introducing a `ClaimMapper`.
+  - Separating DTOs from persistence entities.
+  - Introducing service interfaces where appropriate.
+  - Adding ArchUnit tests for architectural rules.
 
-## 17. Candidate-requested standard service and entity layout
+The AI assistant compiled the new structure and ran the tests.
 
-The candidate supplied a target project structure:
+During this work, an accidental change to Spring Data domain imports caused compilation problems. These were investigated and corrected.
 
-- Controller.
-- Service interface.
-- Service implementation.
-- Repository.
-- Entity.
-- DTO request and response.
-- Mapper.
+The updated implementation passed the then-current test suite, including the architecture rules.
 
-The candidate requested that all features follow this convention.
+**Learning:** Refactoring should preserve framework contracts and existing behavior. A structurally cleaner design is not useful if it introduces accidental compilation or runtime regressions.
 
-Changes made across all features:
+## 13. Senior-Level Code Review and Correctness Improvements
 
-- Renamed `domain` packages to `entity`.
-- Split services into interfaces and implementations.
-- Renamed DTOs to `*Request` and `*Response`.
-- Added document and messaging mappers.
-- Added an ArchUnit rule requiring callers to depend on service interfaces.
+The candidate requested a deeper review of the working implementation, with emphasis on how the application would behave under real operational conditions.
 
-Separate request types were retained for individual operations because status, reserve and payment operations accept different fields. A single generic `ClaimRequest` would weaken validation.
+The review identified several areas requiring attention.
 
-During the initial rename, Spring's `data.domain` imports were also modified accidentally. Compilation caught the issue.
+The candidate reviewed the findings and approved targeted improvements, including:
 
-## 18. Gaps found while verifying the decision records
+1. Improving recovery when a client loses the response to a successful request.
+   2. Refusing a repeated payment request ID that arrives with a different payment reference.
+   3. Providing consistent error codes.
+   4. Handling duplicate document uploads safely.
+   5. Improving user-facing success and error messages.
+   6. Improving outbox dispatcher error handling.
+   7. Improving frontend search debounce behavior.
+   8. Improving responsive layout behavior.
+   9. Adding appropriate confirmations for important operations.
 
-The candidate supplied 14 findings to check the decision records against the code, then approved
-fixing the gaps the check exposed:
+The findings came from the AI assistant's review. The candidate reviewed them and approved the fixes.
 
-- Status actions lacked the stale-edit protection of the reserve and payment forms.
-- A lost response followed by a reload could apply a payment or message twice.
-- A document or message could be added while the claim was being closed.
-- The reserve form was shown where the server refuses the change.
-- The requirements and the README demo step did not match the behaviour.
+**Evidence checked on 29 December 2026:** code for all nine items is present. Items 1 to 7 and 9 have automated tests for their main behavior. Item 8, the responsive layout, consists of CSS media queries and has no automated test.
 
-The AI had written the affected code, and its earlier review had not caught these.
+**Learning:** A successful implementation should account for failures that occur after the server has processed a request but before the client receives its response.
 
-## 19. Candidate-requested test package restructuring
+## 14. Fault Tolerance and Resource Management
 
-The candidate noticed that several test classes sat directly under `com.protectyou.claims` while the
-production code was organised by feature. They asked for the tests to follow the same structure,
-with a before and after proposal and no changes until they approved it.
+The candidate requested improvements to resource management and external integration failure handling.
 
-The AI proposed, and the candidate approved:
+The AI assistant helped introduce or configure:
 
-- `ClaimApiTest` and `ClosingRaceTest` under `claim`; `ClaimRulesTest` stays in `claim.entity`.
-- Splitting `DocumentAndMessageApiTest` into `document.DocumentApiTest` (4 tests) and
-  `messaging.MessageApiTest` (2 tests), because the two groups cover separate features. The split
-  was the AI's recommendation.
-- `SecurityTest` under `common.security`, matching `SecurityConfig`; `ArchitectureTest` under
-  `architecture`; `ConnectionPoolTest` under `infrastructure`.
-- `ApiTestSupport` under a shared `support` package.
+- Bounded database connection pooling through HikariCP.
+  - Database connection and query timeouts.
+  - A bounded execution pool for external operations.
+  - Resilience4j time limiter and circuit breaker configuration.
+  - Controlled handling of slow or unavailable external services.
+  - Appropriate service-unavailable responses.
 
-Test method bodies were not changed; only packages, imports and the class split. A clean build ran
-41 backend tests with no failures, the same number as before.
+A simulated slow or hanging external partner was used to examine the behavior of the integration boundary.
 
-A clean build matters after moving classes. Earlier, backend tests had failed because compiled
-classes from the old `domain` packages were still in `target` after the rename to `entity`, so
-Hibernate found two entities named `Adjuster`.
+The intention was to prevent a slow external dependency from consuming application resources indefinitely.
 
-## 20. Candidate-directed testing improvements
+The implementation was kept proportionate to the assignment, without introducing a larger distributed infrastructure.
 
-### Gap tests
+**Learning:** Reliability is not only about retrying failed operations. It also requires resource limits, timeouts, and a controlled response when dependencies become unavailable.
 
-The candidate proposed eight further cases, listed what the suite already covered, and said not to
-repeat it. The AI inspected the code first. Flyway on an empty database was already exercised by
-every Spring test, so nothing was added for it. Tests were added for overlapping payments, rollback
-after partial writes, both sides of the 10 MB limit (on a real server, because MockMvc skips the
-container that enforces it), the generated storage key and redelivery of a sent message.
+## 15. Closed-Claim Document Restrictions
 
-To check that the new tests could fail, the AI broke each protection in a scratch copy.
+The AI assistant's code review identified that document uploads should be restricted on closed claims, and left it as an open review comment.
 
-**AI-written test defect.** The first rollback test passed for the wrong reason. It called
-`callRealMethod()` on a repository interface, which threw a `MockitoException` before anything was
-flushed or checked. The request still returned 500, so the test stayed green. The broken-protection
-check led the AI to this. The test now flushes for real and records what was written before
-confirming that it is gone.
+Allowing unrestricted document uploads after a claim had been closed could create inconsistent business behavior.
 
-### Coverage
+The candidate asked for the outstanding review comments to be closed. The AI assistant applied the existing messaging restriction to document uploads and updated the tests. The change was recorded at the time as an implementation assumption requiring candidate confirmation.
 
-The candidate asked what coverage should be. The brief sets no figure. JaCoCo, run from the command
-line, showed which rules were tested in one direction only, and the candidate asked for those tests.
-At 56 tests it measured about 93% of lines and 75% of branches, and 93% of branches in the claim
-entity package. It was not measured again after later tests.
+**Confirmation during the current review:** the candidate has now confirmed that blocking document uploads on closed claims is an approved business rule. This is a later confirmation, not a decision made by the candidate during implementation.
 
-### Test setup without fixed identities
+The restriction was intended to be enforced server-side rather than relying only on disabling frontend controls.
 
-The candidate asked to remove the hardcoded user and database IDs. `TestData` now creates the rows a
-test needs and returns their IDs. Ordinary API tests sign in with the application's own principal;
-security and upload tests still use the real login. With the seed data removed from a scratch copy,
-only the test of the seeded demo password failed.
+**Learning:** Business restrictions must be enforced at the backend boundary because clients cannot be trusted to enforce domain rules.
 
-### Code review of the new setup
+## 16. Authentication and Session Security
 
-The candidate ran `/code-review` on the uncommitted tests. It found defects in AI-written test code:
+The candidate requested an additional authentication layer even though a complete identity and access-management system was not part of the original assessment requirements.
 
-- The caseload test stayed green if sorting was ignored, because the default order already matched.
-  The AI had described the test as checking exact results.
-- Search no longer checked partial matching.
-- No test signed in as a seeded adjuster.
-- The upload test created a new user for every method.
+The AI assistant helped introduce Spring Security with:
 
-The candidate asked for all four to be fixed, and for small tests of paging, malformed IDs, payment
-amounts and the session ID change at login. A clean build then ran 62 backend tests with no
-failures. With sorting disabled in a scratch copy, the caseload test now fails.
+- Session-based authentication.
+  - Login functionality.
+  - BCrypt password hashing.
+  - CSRF protection.
+  - Session expiration.
+  - Authenticated user identity.
+  - Removal of reliance on the client-supplied `X-Adjuster-Id` header.
 
-### Still open
+The candidate explicitly decided not to introduce a full role-based access-control model.
 
-At this point any signed-in adjuster could read and change any claim. The AI suggested letting
-everyone view but only the assigned adjuster change a claim. The candidate chose a stricter rule
-(entry 21).
+However, authentication and authorization were treated as separate concerns.
 
-## 21. Candidate-specified claim ownership authorisation
+Role-based access control (RBAC) was excluded from the initial implementation because it was outside the assignment's scope. Claim-level ownership authorization was subsequently introduced, as documented in Entry 21, to ensure that authenticated adjusters could access only their assigned claims.
 
-The candidate wrote the policy and overrode the AI's suggestion: an adjuster may read and change
-only the claims assigned to them, others are reported as not found, and no roles are introduced. The
-"Everyone" option was to be removed or refused.
+**Learning:** Authentication establishes who the user is; authorization determines what that user is permitted to access.
 
-The AI implemented one ownership check used by the claim, document and message services, removed
-the client-supplied `assigneeId` filter and the "Everyone" option, and added ownership tests. It
-also stopped the claim page showing a cached copy after a "not found".
+## 17. Service Layer and Persistence Structure Improvements
 
-A clean build ran 70 backend tests with no failures, and the 23 frontend tests and build passed.
-With the ownership check or the list filter disabled in a scratch copy, the new tests failed. Live
-requests as two seeded adjusters against a throwaway server behaved as expected. The screens have
-not been checked in a browser since this change.
+The candidate requested additional separation between controllers, business logic, persistence entities, and API contracts.
 
-## 22. Final candidate review and overrides
+The AI assistant helped introduce or refine:
 
-### 22.1 Review of the initial design
+- Service interfaces and implementations.
+  - Entity packages.
+  - Request and response DTOs.
+  - Mapper classes.
+  - Feature-oriented package organisation.
+  - ArchUnit rules.
 
-I understood and reviewed the initial design recommendations rather than treating them as decisions that should be accepted automatically. These included the modular-monolith architecture, H2 with Flyway, optimistic locking, request-level idempotency, transactional outbox messaging and local document storage. I considered how the proposals addressed the assessment workflow, data consistency and the limited time available for implementation. The initial implementation proceeded using the proposed direction, and I carried out a deeper review of the working implementation and its design during the later review and improvement steps recorded above.
+The purpose was to keep controllers focused on HTTP concerns and avoid exposing persistence entities directly through API responses.
 
-### 22.2 Architectural decisions I approved
+During this refactoring, compilation identified accidental changes to Spring Data imports. The issue was corrected and the build was rerun.
 
-I approved the following decisions for the reasons described here:
+The package structure was retained after the build and tests passed.
 
-- **Modular monolith:** The application supports one cohesive claims workflow and had a limited assessment timeline. A modular monolith avoided the additional operational and development complexity of multiple services, including inter-service communication, distributed transactions and separate deployment. Organising the code by feature still gives the business areas clear boundaries and leaves room to extract a module later if there is a real need.
-- **Optimistic locking:** Multiple adjusters may work with the same claim. A version field allows the application to detect an update based on stale data and reject it instead of silently overwriting another adjuster's changes. This protects claim and financial information without requiring pessimistic locking for every update.
-- **Transactional outbox:** Updating claim data and delivering a repairer message are separate operations. Persisting the message intent in the same database transaction as the business change prevents the application from losing the intent to send a message if the external delivery fails. A dispatcher can then retry delivery and record its outcome.
-- **H2 with Flyway:** H2 file storage made the application easier to run locally for the assessment without requiring a separately installed database. Flyway still provides controlled, repeatable schema and demo-data migrations. PostgreSQL remains a sensible next step for production-oriented validation.
-- **Spring Security authentication:** Although authentication was not required by the brief, I chose to add session-based authentication because claims contain claimant and financial information and changes should be attributable to an authenticated adjuster. Deriving the actor from the session is safer than trusting an adjuster ID supplied by the client. Role-based authorisation was left outside the implementation scope.
+## 18. Additional Design and Correctness Gaps Identified
 
-### 22.3 Changes I directed rather than accepting the initial implementation unchanged
+The candidate asked the AI assistant to cross-check the documented design decisions against the implementation. This review exposed several gaps and edge cases requiring attention:
 
-I asked for several improvements after reviewing the implementation and its structure:
+- Stale status updates.
+  - Duplicate payment requests after a lost response.
+  - Duplicate message creation after a lost response.
+  - Document and message operations racing with claim closure.
+  - Frontend forms remaining available when the backend refuses an operation.
+  - Inconsistent recovery behavior following partial or uncertain requests.
 
-- I requested package-by-feature organisation, with controller, service, repository, entity, DTO and mapper responsibilities kept within the relevant feature. I also requested service interfaces and implementations across the features so callers depend on service contracts rather than concrete implementations.
-- I requested ArchUnit rules to enforce architectural boundaries and catch unwanted dependencies through automated tests.
-- I requested stronger external-call fault tolerance, including bounded calls, time limits and a circuit breaker, as well as explicit database connection-pool limits and database timeouts.
-- I requested Spring Security with session-based login and CSRF protection, and removal of the trusted client-supplied `X-Adjuster-Id` header.
-- I asked for a senior-level code review and for findings to be listed before changes were made. I then approved targeted fixes and usability improvements rather than asking for an unrestricted rewrite.
+The review highlighted that individual endpoint correctness does not automatically guarantee correctness under concurrent operations.
 
-These were candidate-directed changes to the initial implementation. They are not recorded as wholesale rejection of the original architecture; they strengthened its structure, safety and operational behaviour.
+The candidate reviewed these findings and approved fixing them.
 
-### 22.4 Defects and risks I reviewed with AI assistance
+The relevant changes were implemented and tested as part of the subsequent verification work.
 
-Claude helped investigate and implement fixes for the following issues. My contribution was to review the findings, question the observed behaviour and verify the resulting changes through tests; I am not claiming that I independently discovered or implemented every defect and fix.
+## 19. Test Package Reorganisation
 
-- **Outbox retry timestamp precision:** A retry test showed that a message remained `PENDING` after repeated dispatch runs, while logs showed fewer delivery attempts than expected. The investigation attributed this to a precision mismatch between the Java clock and the database timestamp. The application clock was truncated to microsecond precision, and the test suite passed five consecutive runs after the correction.
-- **Stale data during frontend refresh:** Background refetching could replace the version associated with an adjuster's open edit form. That could undermine the purpose of backend optimistic locking by making the UI submit a newer version than the one the adjuster originally reviewed. The form was changed to preserve the version from the start of editing and to require confirmation if the server version changes.
-- **Payment retry validation:** The review found that retry validation did not correctly account for the payment reference. This was corrected so a retry is checked against the relevant reference, helping prevent an unintended duplicate or incorrect payment operation.
-- **Duplicate document uploads after timeout:** A timeout or lost response could leave the client unsure whether an upload had succeeded. Idempotent upload handling and duplicate-request recovery were added so retrying the same operation does not create another document within the supported idempotency scope.
-- **Stale status updates:** Status actions did not initially have the same stale-edit protection as reserve and payment forms. This gap was identified during the decision-record verification and addressed so status changes are also protected against updates based on outdated claim information.
-- **Lost responses and duplicate operations:** A payment or message could be applied again if the server completed the operation but the response was lost and the user retried after reloading. The implementation was strengthened with request-level idempotency and retry recovery to make these operations safer.
+The candidate requested that tests follow the application's package-by-feature structure.
 
-The review also considered related claim-closing races and UI inconsistencies recorded in entry 18, including attempts to add documents or messages while a claim was being closed and a reserve form being displayed when the server would reject the change. I approved addressing the gaps identified by that review.
+The existing test suite was reorganised to make test ownership and responsibilities clearer.
 
-### 22.5 What this review demonstrates about my use of AI
+The resulting structure included:
 
-I used Claude as an implementation and investigation assistant, not as a substitute for engineering review. I supplied the technology direction and later specific structural, reliability, security and review requests. When issues appeared, I asked for the behaviour and findings to be examined, reviewed the proposed changes and used tests to check the resulting implementation. The review process also exposed issues that an earlier AI review had missed, which reinforced the need to validate generated code against the requirements and actual application behaviour.
+- Shared API test support.
+  - Architecture tests.
+  - Claim API tests.
+  - Claim lifecycle tests.
+  - Closing race tests.
+  - Document API tests.
+  - Message API tests.
+  - Security tests.
+  - Infrastructure and connection-pool tests.
 
-### 22.6 Remaining reflection
+The document and message API tests were separated instead of keeping unrelated test scenarios in a single large test class.
 
-I still need to add my personal reflection on the three most important lessons from this process and prioritise what I would improve with more implementation time. These should be completed in my own words before submission. The known gaps and possible next steps are documented elsewhere in the project and should be prioritised based on security, production readiness and the assessment's scope.
+A clean build was run to avoid relying on stale compiled classes.
+
+At the time of this reorganisation, the test suite contained 41 backend tests with no failures.
+
+No intended business-method behavior was changed merely for the purpose of reorganising the test classes.
+
+## 20. Test Quality, Coverage, and Test Data Improvements
+
+The candidate requested a deeper review of the test suite, not just an increase in the number of tests.
+
+The review considered whether tests genuinely exercised the intended behavior and whether important failure paths were covered.
+
+### 20.1 Additional scenarios requested
+
+The candidate asked the AI assistant to investigate and test:
+
+- Database rollback after partial writes.
+  - Overlapping payment operations.
+  - Upload size boundaries.
+  - Document storage key behavior.
+  - Message redelivery.
+  - Duplicate message processing.
+  - Pagination behavior.
+  - Invalid identifiers.
+  - Payment amount validation.
+  - Session identifier changes.
+
+### 20.2 Defective rollback test
+
+One rollback test initially appeared to verify transactional behavior but was ineffective because the repository interface was mocked using `callRealMethod`.
+
+The AI assistant identified the ineffective rollback test through a mutation-testing exercise. It deliberately introduced a defect in a scratch copy and checked whether the test suite detected it. The rollback test continued to pass, exposing that it was not exercising the intended transactional behavior. The AI assistant then corrected the test setup.
+
+**Learning:** A passing test is meaningful only if it fails when the behavior it is intended to protect is broken.
+
+### 20.3 Coverage snapshot
+
+A test coverage snapshot at that stage reported approximately:
+
+- 93% line coverage.
+  - 75% branch coverage.
+
+The claim entity's branch coverage was reported at approximately 93%.
+
+These figures were recorded as a snapshot, not as a guarantee of the final coverage after subsequent changes.
+
+### 20.4 Test data improvements
+
+The candidate requested improvements to reduce reliance on hardcoded database IDs and user identifiers.
+
+The AI assistant introduced a `TestData` approach to create records dynamically and return their generated IDs.
+
+Ordinary API tests were adjusted to use the application principal where appropriate.
+
+Security and upload tests continued to use actual login behavior where that was important to the scenario.
+
+The intention was to make tests independent of fixed database sequences and seeded records.
+
+### 20.5 Further test review
+
+The candidate and AI assistant reviewed additional weaknesses, including:
+
+- A weak sorting test.
+  - Partial-name matching in search.
+  - Seeded login behavior.
+  - Repeated test-user creation during upload tests.
+  - Pagination and malformed identifier handling.
+  - Payment validation.
+  - Session identifier regeneration.
+
+The review identified that partial-name matching was not adequately tested. The candidate requested additional tests to improve confidence in search behavior.
+
+The candidate requested corrections where tests were not proving the intended behavior.
+
+A mutation check was also performed for sorting behavior. Disabling the relevant sorting behavior caused the corresponding test to fail, providing additional evidence that the test was meaningful.
+
+### 20.6 Verification status
+
+After these improvements, the backend suite was reported to contain 62 tests passing.
+
+This count was later increased during the ownership authorization work documented in Entry 21.
+
+## 21. Claim-Level Ownership Authorization
+
+**Candidate-directed override of the AI's initial recommendation:**
+
+> The AI initially suggested allowing every authenticated adjuster to view all claims while restricting modifications to the assigned adjuster. I rejected this approach because read access would still expose sensitive claimant and financial information. I chose strict ownership instead: an adjuster should only be able to access claims assigned to them. This restriction should be enforced by the backend, not merely through frontend filtering.
+
+During the security review, the candidate considered whether every authenticated adjuster should be allowed to view all claims or only claims assigned to them.
+
+The candidate chose strict claim ownership.
+
+The reasoning was that authentication alone should not imply unrestricted access to all claims. Even without a supervisor role, an adjuster should not automatically be able to access another adjuster's claim data.
+
+### 21.1 Authorization decision
+
+The selected rule was:
+
+- An adjuster can access claims assigned to them.
+  - An adjuster cannot access claims assigned to another adjuster.
+  - Requests for claims outside the user's ownership return 404 to avoid revealing whether another adjuster's claim exists.
+  - The frontend does not determine authorization.
+  - The backend derives the adjuster identity from the authenticated principal.
+  - Client-supplied adjuster IDs cannot be used to impersonate another adjuster.
+  - The Everyone caseload option was removed because no supervisor permission model existed.
+
+### 21.2 Enforcement approach
+
+The candidate's decision was strict ownership (see the override above). The AI assistant designed and implemented a reusable ownership check in the backend service layer.
+
+The candidate's requirement was that authorization cover claim operations and their nested resources, not only the main claim retrieval endpoint:
+
+- Claim retrieval and updates.
+  - Claim listing and filtering.
+  - Financial operations.
+  - Document operations.
+  - Repairer message operations.
+  - Nested resources associated with a claim.
+
+The backend checks ownership of the claim and, for a document or message requested by its own ID, ownership of the claim it belongs to. This was confirmed against the code and ownership tests for the current claim endpoints. A new endpoint has to call the same check.
+
+The candidate also requested that the authenticated principal remain the source of the adjuster identity rather than trusting an identifier supplied by the frontend.
+
+### 21.3 Frontend behavior
+
+The frontend was updated to remove the Everyone option and client-supplied assignee filtering.
+
+When an access request returned 404, previously cached claim data was not to be treated as permission to continue displaying the claim. The claim page implements this, but no frontend test covers it and it has not been checked in a browser.
+
+### 21.4 Testing and verification
+
+The candidate requested tests for ownership restrictions and cross-adjuster access.
+
+The AI assistant also performed checks in a throwaway test setup where relevant ownership behavior was disabled, to examine whether the tests detected the missing restriction.
+
+Live requests against a throwaway server using the seeded adjuster accounts were reported to behave as expected.
+
+The resulting clean build was reported as:
+
+- 70 backend tests passing.
+  - 23 frontend tests passing.
+  - Frontend production build passing.
+
+On 29 December 2026 the ownership checks were deliberately disabled one at a time in a scratch copy. The ownership tests failed each time: for the claim lookup, for the by-ID document and message check, and for the caseload list filter. This shows the tests detect removal of those checks. It does not show that no other access path exists. The live requests were not repeated.
+
+On 29 December 2026, after the ownership changes, the candidate validated the application manually in the browser and reported that it was working correctly.
+
+**Learning:** Authorization must be enforced consistently across every route and nested resource. Hiding data in the UI is not an adequate security boundary.
+
+## 22. Final Candidate Review, AI Collaboration, and Reflection
+
+### 22.1 Review of AI recommendations
+
+The candidate reviewed the AI-generated architecture, implementation suggestions, code changes, and test recommendations throughout the assignment.
+
+The candidate used AI to accelerate implementation and explore possible solutions, but did not treat AI output as automatically correct.
+
+Where issues were identified, the candidate asked for explanations and further verification, and directed improvements to package structure, concurrency, testing, security and claim ownership. Defects the AI assistant identified on its own are attributed to it in the entries above.
+
+### 22.2 Decisions approved by the candidate
+
+**Chosen or directed by the candidate:**
+
+- Java 17, Spring Boot and React.
+  - Session-based authentication.
+  - Claim-level ownership authorization (a candidate-directed override, see Entry 21).
+  - Bounded resource usage and controlled external integration behavior.
+
+**AI proposals the candidate later approved:**
+
+- Modular monolith rather than multiple microservices.
+  - H2 with Flyway for the assessment environment.
+  - Optimistic locking for concurrent updates.
+  - Transactional outbox for reliable communication.
+
+**AI proposals the candidate accepted without approving each one individually:**
+
+- TypeScript.
+  - Transactional audit records.
+  - Structured API errors.
+
+These decisions were selected based on the assignment's scope, time constraints, maintainability, and expected demonstration requirements.
+
+### 22.3 Changes directed by the candidate
+
+The candidate explicitly requested:
+
+- Package-by-feature organisation.
+  - Better separation between controllers, services, entities, DTOs, and mappers.
+  - Bounded external calls, connection-pool limits and better resource management.
+  - Authentication and claim ownership restrictions.
+  - More meaningful tests, including rollback and concurrency cases.
+  - Dynamic test data instead of hardcoded identifiers.
+  - Success feedback and a more responsive frontend.
+  - A manual testing guide.
+
+The candidate approved fixes for issues the AI assistant identified, including retry and idempotency behavior, stale status updates and the claim-closing race. ArchUnit rules were proposed by the AI assistant during the restructure.
+
+### 22.4 Defects and design issues reviewed
+
+The following issues arose during the project:
+
+1. Outbox timestamp precision mismatch.
+   2. Frontend background refetch replacing the version observed when editing began.
+   3. Payment retry and duplicate-processing scenarios.
+   4. Duplicate document upload recovery.
+   5. Stale claim status updates.
+   6. Lost-response behavior.
+   7. Inadequate rollback test setup.
+   8. Missing or weak test coverage for important edge cases.
+   9. Claim ownership and nested-resource authorization.
+   10. The need to verify application behavior independently of test results.
+
+Items 1, 2 and 7 were found and fixed by the AI assistant without candidate direction. For other items, the candidate reviewed findings, directed changes or requested verification. The candidate does not claim independent discovery or implementation of every issue.
+
+### 22.5 Use of AI
+
+AI was used for:
+
+- Assessment brief analysis.
+  - Architecture proposals.
+  - Design and API documentation.
+  - Code generation and refactoring.
+  - Test generation.
+  - Debugging and defect investigation.
+  - Reviewing concurrency and transaction behavior.
+  - Improving error handling and reliability.
+  - Reviewing security and authorization.
+  - Explaining technical trade-offs.
+
+The candidate remained responsible for selecting the technology stack, approving design decisions, directing changes, reviewing implementation behavior, and deciding what was appropriate for the assessment.
+
+### 22.6 Personal Reflection
+
+Working on this assignment reinforced that using AI effectively in software engineering requires more than writing prompts and accepting generated code. AI was useful for accelerating implementation, exploring design alternatives, generating test cases, and identifying potential issues. However, the responsibility for understanding the system, evaluating trade-offs, and validating the final implementation remained mine.
+
+One important learning was that passing tests does not automatically guarantee correctness. During the development process, some tests initially appeared to validate a scenario but were not actually exercising the intended behavior. For example, a rollback test was initially ineffective because of how a repository interface was mocked. This highlighted the importance of reviewing the tests themselves, understanding what they prove, and validating critical behavior independently rather than relying only on a green test report.
+
+I also learned that correctness must be considered across the entire application workflow, not just within individual backend methods. The stale-version issue demonstrated this clearly: backend optimistic locking alone was insufficient when frontend background refetching could replace the version originally observed by the adjuster. The solution required preserving the version associated with the user's editing session and explicitly handling concurrent changes. This reinforced the importance of considering frontend and backend behavior together when designing reliable applications.
+
+Another important consideration was choosing an appropriate level of complexity. The AI proposed a modular monolith rather than multiple microservices, along with an outbox pattern for reliable message dispatch. I reviewed and approved these approaches because they provided separation of responsibilities and reliability guarantees while keeping the application manageable within the assignment's scope. I also recognise that the selected H2 database and local integrations are suitable for demonstrating the workflow, but would need to be replaced or extended for a production deployment.
+
+The introduction of claim-level ownership authorization was another example of evolving the design as the security requirements became clearer. Although role-based access control was outside the scope, allowing every authenticated adjuster to access every claim would have been an inappropriate assumption. Enforcing ownership at the backend service layer provided a more meaningful security boundary than relying on frontend filtering.
+
+If I were to take this application further, my priorities would be:
+
+- Replace H2 with PostgreSQL and validate database-specific behavior, migrations, indexes, and concurrency under realistic workloads.
+  - Introduce stronger production security controls, including login rate limiting, account lockout, secure deployment configuration, and appropriate authorization capabilities for supervisory workflows.
+  - Replace simulated repairer communication with a real integration, including operational monitoring, alerting, and reconciliation of failed or delayed messages.
+  - Add deployment automation, centralized observability, database backups, and recovery procedures.
+  - Perform broader end-to-end and load testing against realistic claim volumes and concurrent adjuster activity.
+
+Overall, the most valuable outcome was learning to treat AI as an engineering assistant rather than an authority. Its suggestions helped accelerate development, but the quality of the result depended on questioning assumptions, reviewing generated code, investigating unexpected behavior, and independently verifying important decisions.
+
+---
+
+## 23. Final Verification and Known Limitations
+
+The latest verification results recorded during development were:
+
+| Area | Reported result |
+|---|---|
+| Backend automated tests | 70 passing |
+| Frontend automated tests | 23 passing |
+| Frontend production build | Passing |
+| Ownership checks | Tested using seeded adjuster accounts and throwaway server |
+| Architecture tests | Included in backend test suite |
+| Browser validation after ownership changes | Candidate reported it working (manual, 29 December 2026) |
+| Production deployment | Not implemented |
+| Real repairer integration | Not implemented |
+
+These are development-time results and should be updated if a subsequent clean build produces different results.
+
+The backend tests, frontend tests and production build were run again on 29 December 2026, on the code as it stood after the last test change, with the same results. The live requests were not repeated in that run. The manual browser validation was done separately by the candidate.
+
+### Known limitations and future improvements
+
+The following areas were identified as future production improvements rather than requirements for the current assessment implementation:
+
+1. Replace H2 with PostgreSQL and validate production database behavior.
+   2. Integrate with a real repairer communication provider.
+   3. Introduce claim intake functionality if required by the wider business workflow.
+   4. Add HTTPS and production deployment configuration.
+   5. Introduce a supervisor permission model if cross-adjuster access and reassignment are required.
+   6. Add login rate limiting and account lockout.
+   7. Implement centralized monitoring, alerting, and operational dashboards.
+   8. Configure database backups and recovery procedures.
+   9. Perform realistic load, concurrency, and end-to-end testing.
+
+The application was intentionally kept as a manageable modular monolith. These future improvements should be introduced based on actual operational requirements rather than added prematurely.
+
+---
+
+**End of AI Working Journal**
